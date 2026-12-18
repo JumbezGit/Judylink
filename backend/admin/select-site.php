@@ -42,6 +42,7 @@ $token = admin_token();
   </script>
   <link rel="stylesheet" href="/backend/assets/admin.css?v=1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
     body { font-family: 'Poppins', sans-serif; }
     .site-dark-ready { color-scheme: dark; }
@@ -154,6 +155,26 @@ $token = admin_token();
         console.error('Could not save color mode', error);
       }
     }
+
+    function showAdminUpdateNotice() {
+      const noticeKey = 'judylinkAdminUpdateNotice:tour-wizard-v2';
+      try {
+        if (localStorage.getItem(noticeKey) === 'seen') return;
+        localStorage.setItem(noticeKey, 'seen');
+      } catch {
+        return;
+      }
+      Swal.fire({
+        title: 'Admin updates',
+        html: '<div class="text-left text-sm text-slate-600"><p class="mb-3">The tour management workflow has been updated.</p><ul class="grid gap-2"><li><i class="fa-solid fa-check mr-2 text-emerald-500"></i>Add tours now uses clear guided steps.</li><li><i class="fa-solid fa-check mr-2 text-emerald-500"></i>Private and group pricing support guest ranges.</li><li><i class="fa-solid fa-check mr-2 text-emerald-500"></i>Private and group child prices can be set separately.</li><li><i class="fa-solid fa-check mr-2 text-emerald-500"></i>You receive confirmation after the tour is saved.</li></ul></div>',
+        icon: 'info',
+        confirmButtonText: 'Got it',
+        confirmButtonColor: '#2FABE1',
+        width: 'min(30rem, calc(100vw - 2rem))',
+      });
+    }
+
+    showAdminUpdateNotice();
   </script>
 </body>
 </html>

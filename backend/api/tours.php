@@ -7,10 +7,11 @@ require_once __DIR__ . '/../src/Bootstrap.php';
 $pdo = Database::pdo();
 $method = $_SERVER['REQUEST_METHOD'];
 $toursMaxItems = defined('TOURS_MAX_ITEMS') ? TOURS_MAX_ITEMS : 20;
+ensure_tours_pricing_column($pdo);
 
 $columns = [
     'slug', 'name', 'category', 'location', 'duration', 'group_size', 'rating', 'review_count',
-    'price', 'currency', 'description', 'highlights', 'includes', 'excludes', 'what_to_bring',
+    'price', 'pricing_tiers', 'currency', 'description', 'highlights', 'includes', 'excludes', 'what_to_bring',
     'difficulty', 'languages', 'pickup', 'cancellation', 'image_path', 'gallery', 'itinerary',
     'faqs', 'tags', 'is_popular', 'display_order',
 ];
@@ -108,6 +109,7 @@ if ($method === 'POST' || $method === 'PUT') {
     }
     $data['slug'] = $data['slug'] ?? slugify((string) $data['name']);
     $data['price'] = (float) ($data['price'] ?? 0);
+    $data['pricing_tiers'] = normalize_pricing_tiers($data['pricing_tiers'] ?? []);
     $data['rating'] = (float) ($data['rating'] ?? 0);
     $data['review_count'] = (int) ($data['review_count'] ?? 0);
     $data['display_order'] = (int) ($data['display_order'] ?? 0);
@@ -164,6 +166,7 @@ if ($method === 'POST' || $method === 'PUT') {
         'rating' => 4.9,
         'review_count' => 0,
         'price' => 0,
+        'pricing_tiers' => json_encode(['mode' => 'both', 'child_price' => ['private' => null, 'group' => null], 'private' => [], 'group' => []], JSON_UNESCAPED_SLASHES),
         'currency' => 'USD',
         'description' => '',
         'difficulty' => 'Easy',
@@ -178,6 +181,68 @@ if ($method === 'POST' || $method === 'PUT') {
     }
     $stmt->execute($payload);
     Response::json(['ok' => true, 'id' => $method === 'POST' ? (int) $pdo->lastInsertId() : (int) $data['id']], $method === 'POST' ? 201 : 200);
+}
+
+function ensure_tours_pricing_column(PDO $pdo): void
+{
+    $column = $pdo->query("SHOW COLUMNS FROM tours LIKE 'pricing_tiers'")->fetch();
+    if (!$column) {
+        $pdo->exec("ALTER TABLE tours ADD COLUMN pricing_tiers JSON NULL AFTER price");
+        $defaultPricing = json_encode([
+            'mode' => 'none',
+            'child_price' => ['private' => null, 'group' => null],
+            'private' => [],
+            'group' => [],
+        ], JSON_UNESCAPED_SLASHES);
+        $stmt = $pdo->prepare('UPDATE tours SET pricing_tiers = ? WHERE pricing_tiers IS NULL');
+        $stmt->execute([$defaultPricing]);
+        $pdo->exec("ALTER TABLE tours MODIFY COLUMN pricing_tiers JSON NOT NULL");
+    }
+}
+
+function normalize_pricing_tiers(mixed $value): string
+{
+    if (is_string($value)) {
+        $value = json_decode($value, true);
+    }
+    $value = is_array($value) ? $value : [];
+    $mode = in_array(($value['mode'] ?? 'both'), ['both', 'private', 'group', 'none'], true) ? $value['mode'] : 'both';
+    $rawChildPrices = $value['child_price'] ?? null;
+    if (!is_array($rawChildPrices)) {
+        $rawChildPrices = ['private' => $rawChildPrices, 'group' => $rawChildPrices];
+    }
+    $childPrices = [];
+    foreach (['private', 'group'] as $type) {
+        $rawChildPrice = $rawChildPrices[$type] ?? null;
+        $childPrice = $rawChildPrice === null || trim((string) $rawChildPrice) === ''
+            ? null
+            : (float) $rawChildPrice;
+        if ($childPrice !== null && $childPrice < 0) {
+            Response::error('Child price cannot be negative.');
+        }
+        $childPrices[$type] = $childPrice;
+    }
+    $normalized = ['mode' => $mode, 'child_price' => $childPrices, 'private' => [], 'group' => []];
+
+    foreach (['private', 'group'] as $type) {
+        foreach (is_array($value[$type] ?? null) ? $value[$type] : [] as $tier) {
+            if (!is_array($tier)) {
+                continue;
+            }
+            $min = max(1, (int) ($tier['min'] ?? 0));
+            $rawMax = $tier['max'] ?? null;
+            $max = $rawMax === null || trim((string) $rawMax) === '' || trim((string) $rawMax) === '+'
+                ? null
+                : max($min, (int) $rawMax);
+            $price = (float) ($tier['price'] ?? 0);
+            if ($price < 0) {
+                Response::error('Tier prices cannot be negative.');
+            }
+            $normalized[$type][] = ['min' => $min, 'max' => $max, 'price' => $price];
+        }
+    }
+
+    return json_encode($normalized, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 
 if ($method === 'DELETE') {

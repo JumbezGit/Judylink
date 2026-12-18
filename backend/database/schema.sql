@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS tours (
   rating DECIMAL(3,2) NOT NULL DEFAULT 4.90,
   review_count INT UNSIGNED NOT NULL DEFAULT 0,
   price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  pricing_tiers JSON NOT NULL,
   currency CHAR(3) NOT NULL DEFAULT 'USD',
   description TEXT NOT NULL,
   highlights JSON NOT NULL,

@@ -9,6 +9,7 @@ export interface Tour {
   rating: number;
   reviewCount: number;
   price: number;
+  pricingTiers?: PricingTiers;
   currency: string;
   description: string;
   highlights: string[];
@@ -25,6 +26,22 @@ export interface Tour {
   faqs: { q: string; a: string }[];
   tags: string[];
   isPopular?: boolean;
+}
+
+export interface PricingTier {
+  min: number;
+  max: number | null;
+  price: number;
+}
+
+export interface PricingTiers {
+  mode: "both" | "private" | "group" | "none";
+  childPrice: {
+    private: number | null;
+    group: number | null;
+  };
+  private: PricingTier[];
+  group: PricingTier[];
 }
 
 import featuredMnembaIsland from "../assets/imgs/featured_destinations/mnemba_island.webp";

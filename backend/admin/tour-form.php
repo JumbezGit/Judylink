@@ -63,6 +63,30 @@ admin_header($isEditing ? 'Edit Tour' : 'Add Tour', 'tours');
         <label class="grid gap-1.5 text-sm font-medium text-slate-700">Display Order <input class="form-control" name="display_order" type="number" min="0" step="1"></label>
       </div>
 
+      <section class="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <div>
+          <h3 class="text-sm font-medium text-slate-700">Guest pricing tiers</h3>
+        </div>
+        <label class="grid max-w-sm gap-1.5 text-sm font-medium text-slate-700">Applies to
+          <select class="form-control" name="pricing_mode" id="pricingMode">
+            <option value="both">Private and group</option>
+            <option value="private">Private only</option>
+            <option value="group">Group only</option>
+          </select>
+        </label>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <section class="grid gap-3 rounded-md border border-slate-200 bg-white p-3" data-pricing-section="private">
+            <div class="flex items-center justify-between gap-3"><h4 class="text-sm font-medium text-slate-700">Private tour tiers</h4><button class="secondary" type="button" onclick="addPricingTier('private')"><i class="fa-solid fa-plus mr-2"></i>Add tier</button></div>
+            <div class="grid gap-2" data-pricing-field="private"></div>
+          </section>
+          <section class="grid gap-3 rounded-md border border-slate-200 bg-white p-3" data-pricing-section="group">
+            <div class="flex items-center justify-between gap-3"><h4 class="text-sm font-medium text-slate-700">Group tour tiers</h4><button class="secondary" type="button" onclick="addPricingTier('group')"><i class="fa-solid fa-plus mr-2"></i>Add tier</button></div>
+            <div class="grid gap-2" data-pricing-field="group"></div>
+          </section>
+        </div>
+        <textarea class="hidden" name="pricing_tiers"></textarea>
+      </section>
+
       <label class="grid gap-1.5 text-sm font-medium text-slate-700">Main Image Path <input class="form-control" name="image_path"></label>
       <label class="grid gap-1.5 text-sm font-medium text-slate-700">Description <textarea class="form-control min-h-28" name="description"></textarea></label>
       <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input name="pickup" type="checkbox" checked> Pickup available</label>
@@ -123,6 +147,7 @@ const objectFields = {
   itinerary: ['time', 'activity'],
   faqs: ['q', 'a'],
 };
+const pricingTypes = ['private', 'group'];
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -166,6 +191,60 @@ function syncAllArrayFields() {
   for (const field of Object.keys(objectFields)) {
     syncField(field, objectValues(field));
   }
+}
+
+function pricingValues(type) {
+  return [...document.querySelectorAll(`[data-pricing-field="${type}"] [data-pricing-row]`)]
+    .map((row) => ({
+      min: Number(row.querySelector('[data-pricing-min]').value || 0),
+      max: Number(row.querySelector('[data-pricing-max]').value || 0),
+      price: Number(row.querySelector('[data-pricing-price]').value || 0),
+    }))
+    .filter((tier) => tier.min > 0 || tier.max > 0 || tier.price > 0);
+}
+
+function syncPricingTiers() {
+  const mode = document.querySelector('#pricingMode').value;
+  document.querySelector('#tourForm [name="pricing_tiers"]').value = JSON.stringify({
+    mode,
+    private: pricingValues('private'),
+    group: pricingValues('group'),
+  });
+}
+
+function renderPricing(type, values = []) {
+  const container = document.querySelector(`[data-pricing-field="${type}"]`);
+  const rows = values.length ? values : [{ min: 1, max: 3, price: 0 }];
+  container.innerHTML = rows.map((tier) => `
+    <div class="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" data-pricing-row>
+      <label class="grid gap-1 text-xs font-medium text-slate-600">From guests<input class="form-control" data-pricing-min type="number" min="1" step="1" value="${escapeHtml(tier.min)}"></label>
+      <label class="grid gap-1 text-xs font-medium text-slate-600">To guests<input class="form-control" data-pricing-max type="number" min="1" step="1" value="${escapeHtml(tier.max)}"></label>
+      <label class="grid gap-1 text-xs font-medium text-slate-600">Price / guest<input class="form-control" data-pricing-price type="number" min="0" step="0.01" value="${escapeHtml(tier.price)}"></label>
+      <button class="danger grid h-10 w-10 shrink-0 place-items-center px-0 py-0" type="button" onclick="removePricingTier(this)" title="Remove" aria-label="Remove"><i class="fa-solid fa-trash"></i></button>
+    </div>
+  `).join('');
+  syncPricingTiers();
+}
+
+function addPricingTier(type) {
+  const values = pricingValues(type);
+  const last = values.at(-1);
+  values.push({ min: last ? last.max + 1 : 1, max: last ? last.max + 1 : 3, price: 0 });
+  renderPricing(type, values);
+}
+
+function removePricingTier(button) {
+  const type = button.closest('[data-pricing-field]').dataset.pricingField;
+  button.closest('[data-pricing-row]')?.remove();
+  renderPricing(type, pricingValues(type));
+}
+
+function updatePricingVisibility() {
+  const mode = document.querySelector('#pricingMode').value;
+  for (const type of pricingTypes) {
+    document.querySelector(`[data-pricing-section="${type}"]`).classList.toggle('hidden', mode !== 'both' && mode !== type);
+  }
+  syncPricingTiers();
 }
 
 function renderListField(field, values = []) {
@@ -230,6 +309,7 @@ document.addEventListener('input', (event) => {
   if (event.target.matches('[data-item-input], [data-object-key]')) {
     syncAllArrayFields();
   }
+  if (event.target.matches('[data-pricing-min], [data-pricing-max], [data-pricing-price]')) syncPricingTiers();
 });
 
 function formDataToTour(form) {
@@ -243,6 +323,8 @@ function formDataToTour(form) {
       throw new Error(`${field} must be valid JSON`);
     }
   }
+  syncPricingTiers();
+  data.pricing_tiers = JSON.parse(data.pricing_tiers || '{}');
   data.pickup = form.pickup.checked;
   data.price = Number(data.price || 0);
   data.rating = Number(data.rating || 0);
@@ -261,6 +343,10 @@ function setDefaults() {
   form.pickup.checked = true;
   form.cancellation.value = 'Free cancellation up to 24 hours before';
   form.group_size.value = 'Private or group';
+  form.pricing_mode.value = 'both';
+  renderPricing('private');
+  renderPricing('group');
+  updatePricingVisibility();
   form.difficulty.value = 'Easy';
   for (const field of listFields) {
     renderListField(field, []);
@@ -285,6 +371,11 @@ async function loadTourForEdit() {
       }
       input.value = value;
     }
+    const pricing = tour.pricing_tiers || {};
+    form.pricing_mode.value = pricing.mode || 'both';
+    renderPricing('private', Array.isArray(pricing.private) ? pricing.private : []);
+    renderPricing('group', Array.isArray(pricing.group) ? pricing.group : []);
+    updatePricingVisibility();
     form.pickup.checked = Boolean(tour.pickup);
     for (const field of listFields) {
       renderListField(field, Array.isArray(tour[field]) ? tour[field] : []);
@@ -302,10 +393,17 @@ document.querySelector('#tourImageForm').addEventListener('submit', async (event
   const uploadButton = document.querySelector('#tourImageUploadButton');
   setButtonBusy(uploadButton, true);
   try {
+    const input = document.querySelector('#tourMainImageInput');
+    const file = input.files?.[0];
+    if (!file) throw new Error('Please choose an image first.');
+    const optimizedFile = await SmartImageOptimizer.process(file);
+    if (!optimizedFile) return;
+    const body = new FormData();
+    body.append('image', optimizedFile, optimizedFile.name);
     const data = await request(api('tour-image.php'), {
       method: 'POST',
       headers: adminHeaders(),
-      body: new FormData(event.currentTarget),
+      body,
     });
     document.querySelector('#tourForm').image_path.value = data.image_path;
     event.currentTarget.reset();
@@ -346,8 +444,8 @@ document.querySelector('#tourForm').addEventListener('submit', async (event) => 
 });
 
 setDefaults();
+document.querySelector('#pricingMode').addEventListener('change', updatePricingVisibility);
 loadTourForEdit();
 JS;
 
 admin_footer($script);
-

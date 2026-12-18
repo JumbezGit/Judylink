@@ -37,6 +37,7 @@ function admin_header(string $title, string $active): void
   <link rel="stylesheet" href="/backend/assets/admin.css?v=1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="/backend/assets/smart-image-optimizer.js?v=6"></script>
   <script>
     const serverAdminTheme = <?= json_encode($theme) ?>;
     const storedAdminTheme = localStorage.getItem('hyenaAdminTheme');

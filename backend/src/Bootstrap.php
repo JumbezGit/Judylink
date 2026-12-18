@@ -254,7 +254,7 @@ function json_field(mixed $value): string
 
 function decode_tour(array $row): array
 {
-    foreach (['highlights', 'includes', 'excludes', 'what_to_bring', 'languages', 'gallery', 'itinerary', 'faqs', 'tags'] as $field) {
+    foreach (['highlights', 'includes', 'excludes', 'what_to_bring', 'languages', 'gallery', 'itinerary', 'faqs', 'tags', 'pricing_tiers'] as $field) {
         $row[$field] = json_decode((string) $row[$field], true) ?: [];
     }
     $row['pickup'] = (bool) $row['pickup'];

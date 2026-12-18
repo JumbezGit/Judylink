@@ -51,7 +51,16 @@ admin_header('Tours', 'tours');
       <form id="tourForm" class="grid gap-4">
         <input type="hidden" name="id">
         <input type="hidden" name="image_path">
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div class="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4" id="tourStepProgress">
+            <span data-tour-step-indicator="1" class="flex items-center gap-1.5 px-2 py-1.5 font-medium text-slate-700"><span data-tour-step-check class="hidden shrink-0 text-emerald-500"><i class="fa-solid fa-circle-check"></i></span><span data-tour-step-current class="hidden h-5 w-5 shrink-0 place-items-center text-sky-500"><i class="fa-solid fa-spinner fa-spin"></i></span><span data-tour-step-label>1. Basic details</span></span>
+            <span data-tour-step-indicator="2" class="flex items-center gap-1.5 px-2 py-1.5 text-slate-500"><span data-tour-step-check class="hidden shrink-0 text-emerald-500"><i class="fa-solid fa-circle-check"></i></span><span data-tour-step-current class="hidden h-5 w-5 shrink-0 place-items-center text-sky-500"><i class="fa-solid fa-spinner fa-spin"></i></span><span data-tour-step-label>2. Guest pricing</span></span>
+            <span data-tour-step-indicator="3" class="flex items-center gap-1.5 px-2 py-1.5 text-slate-500"><span data-tour-step-check class="hidden shrink-0 text-emerald-500"><i class="fa-solid fa-circle-check"></i></span><span data-tour-step-current class="hidden h-5 w-5 shrink-0 place-items-center text-sky-500"><i class="fa-solid fa-spinner fa-spin"></i></span><span data-tour-step-label>3. Media & settings</span></span>
+            <span data-tour-step-indicator="4" class="flex items-center gap-1.5 px-2 py-1.5 text-slate-500"><span data-tour-step-check class="hidden shrink-0 text-emerald-500"><i class="fa-solid fa-circle-check"></i></span><span data-tour-step-current class="hidden h-5 w-5 shrink-0 place-items-center text-sky-500"><i class="fa-solid fa-spinner fa-spin"></i></span><span data-tour-step-label>4. Tour content</span></span>
+          </div>
+        </div>
+
+        <div data-tour-step="1" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <label class="grid gap-1.5 text-sm font-medium text-slate-700">Name <input class="form-control" name="name" placeholder="Prison Island" required></label>
           <label class="grid gap-1.5 text-sm font-medium text-slate-700">Category
             <select class="form-control" name="category">
@@ -94,7 +103,6 @@ admin_header('Tours', 'tours');
               <option value="GBP">GBP</option>
             </select>
           </label>
-          <label class="grid gap-1.5 text-sm font-medium text-slate-700">Price <input class="form-control" name="price" type="number" min="0" step="0.01" placeholder="45.00"></label>
           <label class="grid gap-1.5 text-sm font-medium text-slate-700">Rating (0–5) <input class="form-control" name="rating" type="number" min="0" max="5" step="0.1" placeholder="4.9"></label>
           <label class="grid gap-1.5 text-sm font-medium text-slate-700">Reviews <input class="form-control" name="review_count" type="number" min="0" step="1" placeholder="33"></label>
           <label class="grid gap-1.5 text-sm font-medium text-slate-700">Difficulty
@@ -107,7 +115,31 @@ admin_header('Tours', 'tours');
           <label class="grid gap-1.5 text-sm font-medium text-slate-700">Display Order <input class="form-control" name="display_order" type="number" min="0" step="1" placeholder="10"></label>
         </div>
 
-        <section class="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
+        <section id="pricingTiersPanel" data-tour-step="2" class="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <div>
+            <h4 class="text-sm font-medium text-slate-700">Guest pricing</h4>
+          </div>
+          <input type="hidden" name="pricing_mode" id="pricingMode" value="both">
+          <div id="standardPricingFields" class="grid gap-3 sm:grid-cols-2">
+            <label class="grid gap-1.5 text-sm font-medium text-slate-700">Price <input class="form-control" name="price" type="number" min="0" step="0.01" placeholder="45.00"></label>
+            <label class="grid gap-1.5 text-sm font-medium text-slate-700">Child price <input class="form-control" name="child_price" type="number" min="0" step="0.01" placeholder="e.g. 130"></label>
+          </div>
+          <div class="grid gap-4 lg:grid-cols-2">
+            <section class="grid gap-3 rounded-md border border-slate-200 bg-white p-3" data-pricing-section="private">
+              <div class="flex items-center justify-between gap-3"><h5 class="text-sm font-medium text-slate-700">Private pricing</h5><button class="secondary" type="button" onclick="addPricingTier('private')"><i class="fa-solid fa-plus mr-2"></i>Add range</button></div>
+              <label class="grid gap-1.5 text-sm font-medium text-slate-700">Child price <input class="form-control" data-pricing-child="private" type="number" min="0" step="0.01" placeholder="e.g. 130"></label>
+              <div class="grid gap-2" data-pricing-field="private"></div>
+            </section>
+            <section class="grid gap-3 rounded-md border border-slate-200 bg-white p-3" data-pricing-section="group">
+              <div class="flex items-center justify-between gap-3"><h5 class="text-sm font-medium text-slate-700">Group pricing</h5><button class="secondary" type="button" onclick="addPricingTier('group')"><i class="fa-solid fa-plus mr-2"></i>Add range</button></div>
+              <label class="grid gap-1.5 text-sm font-medium text-slate-700">Child price <input class="form-control" data-pricing-child="group" type="number" min="0" step="0.01" placeholder="e.g. 120"></label>
+              <div class="grid gap-2" data-pricing-field="group"></div>
+            </section>
+          </div>
+          <textarea class="hidden" name="pricing_tiers"></textarea>
+        </section>
+
+        <section data-tour-step="3" class="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
           <div class="grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-slate-100" id="mainImagePreview">
             <span class="px-3 text-center text-sm font-medium text-slate-400">No main image</span>
           </div>
@@ -119,14 +151,14 @@ admin_header('Tours', 'tours');
             </label>
           </div>
         </section>
-        <label class="grid gap-1.5 text-sm font-medium text-slate-700">Description <textarea class="form-control min-h-28" name="description" placeholder="Write a clear tour overview for guests..."></textarea></label>
-        <div class="flex flex-wrap gap-4">
+        <label data-tour-step="3" class="grid gap-1.5 text-sm font-medium text-slate-700">Description <textarea class="form-control min-h-28" name="description" placeholder="Write a clear tour overview for guests..."></textarea></label>
+        <div data-tour-step="3" class="flex flex-wrap gap-4">
           <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input name="pickup" type="checkbox" checked> Pickup available</label>
           <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input name="is_popular" type="checkbox"> Show in Most Popular</label>
         </div>
-        <label class="grid gap-1.5 text-sm font-medium text-slate-700">Cancellation <input class="form-control" name="cancellation" placeholder="Free cancellation up to 24 hours before"></label>
+        <label data-tour-step="3" class="grid gap-1.5 text-sm font-medium text-slate-700">Cancellation <input class="form-control" name="cancellation" placeholder="Free cancellation up to 24 hours before"></label>
 
-        <div class="grid items-start gap-4 lg:grid-cols-2">
+        <div data-tour-step="4" class="grid items-start gap-4 lg:grid-cols-2">
           <?php foreach ($listFields as $field => $label): ?>
             <section class="grid self-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
               <div class="flex items-center justify-between gap-3">
@@ -166,9 +198,13 @@ admin_header('Tours', 'tours');
           </section>
         </div>
 
-        <div class="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-4 sm:flex-row">
+        <div class="flex flex-col-reverse justify-between gap-2 border-t border-slate-100 pt-4 sm:flex-row">
           <button class="secondary" type="button" onclick="closeTourForm()">Cancel</button>
-          <button class="primary" type="submit">Save Tour</button>
+          <div class="flex gap-2">
+            <button id="tourStepBack" class="secondary hidden" type="button">Back</button>
+            <button id="tourStepNext" class="primary" type="button">Next</button>
+            <button id="tourStepSave" class="primary hidden" type="submit">Save Tour</button>
+          </div>
         </div>
       </form>
     </div>
@@ -184,6 +220,9 @@ const objectFields = {
   itinerary: ['time', 'activity'],
   faqs: ['q', 'a'],
 };
+const tourStepLabels = ['Basic details', 'Guest pricing', 'Media & settings', 'Tour content'];
+let currentTourStep = 1;
+const completedTourSteps = new Set();
 const listPlaceholders = {
   highlights: 'Meet the giant tortoises of Prison Island',
   includes: 'Hotel pickup & drop-off',
@@ -408,6 +447,85 @@ function syncAllArrayFields() {
   for (const field of Object.keys(objectFields)) syncField(field, objectValues(field));
 }
 
+function pricingValues(type) {
+  return [...document.querySelectorAll(`[data-pricing-field="${type}"] [data-pricing-row]`)]
+    .map((row) => {
+      const maxValue = row.querySelector('[data-pricing-max]').value.trim();
+      return {
+        min: Number(row.querySelector('[data-pricing-min]').value || 0),
+        max: maxValue === '' || maxValue === '+' ? null : Number(maxValue),
+        price: Number(row.querySelector('[data-pricing-price]').value || 0),
+      };
+    })
+    .filter((tier) => tier.min > 0 || tier.max > 0 || tier.price > 0);
+}
+
+function syncPricingTiers() {
+  const groupSize = document.querySelector('#tourForm [name="group_size"]').value;
+  const mode = groupSize === 'Private' ? 'private' : groupSize === 'Group' ? 'group' : groupSize === 'Private or group' ? 'both' : 'none';
+  document.querySelector('#pricingMode').value = mode;
+  syncBasePriceFromTiers(mode);
+  document.querySelector('#tourForm [name="pricing_tiers"]').value = JSON.stringify({
+    mode,
+    child_price: mode === 'none'
+      ? {
+        private: document.querySelector('#tourForm [name="child_price"]').value.trim() === '' ? null : Number(document.querySelector('#tourForm [name="child_price"]').value),
+        group: document.querySelector('#tourForm [name="child_price"]').value.trim() === '' ? null : Number(document.querySelector('#tourForm [name="child_price"]').value),
+      }
+      : {
+        private: document.querySelector('[data-pricing-child="private"]').value.trim() === '' ? null : Number(document.querySelector('[data-pricing-child="private"]').value),
+        group: document.querySelector('[data-pricing-child="group"]').value.trim() === '' ? null : Number(document.querySelector('[data-pricing-child="group"]').value),
+      },
+    private: pricingValues('private'),
+    group: pricingValues('group'),
+  });
+}
+
+function syncBasePriceFromTiers(mode) {
+  if (mode === 'none') return;
+  const types = mode === 'both' ? ['private', 'group'] : [mode];
+  const firstTier = types.flatMap((type) => pricingValues(type)).find((tier) => tier.price > 0);
+  if (firstTier) document.querySelector('#tourForm [name="price"]').value = firstTier.price;
+}
+
+function renderPricing(type, values = []) {
+  const container = document.querySelector(`[data-pricing-field="${type}"]`);
+  const rows = values.length ? values : [{ min: '', max: '', price: '' }];
+  container.innerHTML = rows.map((tier) => `
+    <div class="grid items-end gap-2" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto" data-pricing-row>
+      <label class="grid min-w-0 gap-1 text-xs font-medium text-slate-600">From guests<input class="form-control min-w-0" data-pricing-min type="number" min="1" step="1" placeholder="e.g. 1" value="${escapeHtml(tier.min)}"></label>
+      <label class="grid min-w-0 gap-1 text-xs font-medium text-slate-600">To guests<input class="form-control min-w-0" data-pricing-max type="text" inputmode="numeric" placeholder="e.g. 3 or +" value="${escapeHtml(tier.max === null ? '+' : tier.max)}"></label>
+      <label class="grid min-w-0 gap-1 text-xs font-medium text-slate-600">Adult price<input class="form-control min-w-0" data-pricing-price type="number" min="0" step="0.01" placeholder="e.g. 260" value="${escapeHtml(tier.price)}"></label>
+      <button class="danger grid h-10 w-10 shrink-0 place-items-center self-end px-0 py-0" style="align-self:end;margin-bottom:0" type="button" onclick="removePricingTier(this)" title="Remove" aria-label="Remove"><i class="fa-solid fa-trash"></i></button>
+    </div>
+  `).join('');
+  syncPricingTiers();
+}
+
+function addPricingTier(type) {
+  const values = pricingValues(type);
+  const last = values.at(-1);
+  const nextMin = last && last.max ? Number(last.max) + 1 : '';
+  values.push({ min: nextMin, max: nextMin ? nextMin + 2 : '', price: '' });
+  renderPricing(type, values);
+}
+
+function removePricingTier(button) {
+  const type = button.closest('[data-pricing-field]').dataset.pricingField;
+  button.closest('[data-pricing-row]')?.remove();
+  renderPricing(type, pricingValues(type));
+}
+
+function updatePricingVisibility() {
+  const groupSize = document.querySelector('#tourForm [name="group_size"]').value;
+  const mode = groupSize === 'Private' ? 'private' : groupSize === 'Group' ? 'group' : groupSize === 'Private or group' ? 'both' : 'none';
+  document.querySelector('#standardPricingFields').classList.toggle('hidden', mode !== 'none');
+  for (const type of ['private', 'group']) {
+    document.querySelector(`[data-pricing-section="${type}"]`).classList.toggle('hidden', mode !== 'both' && mode !== type);
+  }
+  syncPricingTiers();
+}
+
 function renderListField(field, values = []) {
   const rows = values.length ? values : [''];
   listContainer(field).innerHTML = rows.map((value) => `
@@ -490,9 +608,12 @@ function addGalleryItem(value = '') {
 async function uploadGalleryImage(input) {
   const file = input.files?.[0];
   if (!file) return;
+  let optimizedFile;
+  try { optimizedFile = await SmartImageOptimizer.process(file); } catch (error) { input.value = ''; failure(error.message || 'Image optimization cancelled'); return; }
+  if (!optimizedFile) { input.value = ''; return; }
   const row = input.closest('[data-gallery-row]');
   const body = new FormData();
-  body.append('image', file);
+  body.append('image', optimizedFile, optimizedFile.name);
   const preview = row.querySelector('[data-gallery-preview]');
   const previousPreview = preview.innerHTML;
   input.disabled = true;
@@ -519,8 +640,11 @@ async function uploadGalleryImage(input) {
 async function uploadMainImage(input) {
   const file = input.files?.[0];
   if (!file) return;
+  let optimizedFile;
+  try { optimizedFile = await SmartImageOptimizer.process(file); } catch (error) { input.value = ''; failure(error.message || 'Image optimization cancelled'); return; }
+  if (!optimizedFile) { input.value = ''; return; }
   const body = new FormData();
-  body.append('image', file);
+  body.append('image', optimizedFile, optimizedFile.name);
   const preview = document.querySelector('#mainImagePreview');
   const previousPreview = preview.innerHTML;
   input.disabled = true;
@@ -560,11 +684,17 @@ function setDefaults() {
   form.rating.value = '4.9';
   form.review_count.value = '0';
   form.price.value = '0';
+  form.child_price.value = '';
+  document.querySelector('[data-pricing-child="private"]').value = '';
+  document.querySelector('[data-pricing-child="group"]').value = '';
   form.display_order.value = '0';
   form.pickup.checked = true;
   form.is_popular.checked = false;
   form.cancellation.value = 'Free cancellation up to 24 hours before';
   form.group_size.value = 'Private or group';
+  renderPricing('private');
+  renderPricing('group');
+  updatePricingVisibility();
   form.difficulty.value = 'Easy';
   renderMainImage('');
   for (const field of listFields) renderListField(field, []);
@@ -586,12 +716,84 @@ function fillTourForm(tour) {
   for (const field of ['id', 'name', 'category', 'location', 'duration', 'group_size', 'price', 'currency', 'rating', 'review_count', 'difficulty', 'display_order', 'image_path', 'description', 'cancellation']) {
     setFieldValue(form, field, tour?.[field] ?? '');
   }
+  const pricing = tour?.pricing_tiers || {};
+  const childPrices = typeof pricing.child_price === 'object' && pricing.child_price !== null
+    ? pricing.child_price
+    : { private: pricing.child_price ?? '', group: pricing.child_price ?? '' };
+  form.child_price.value = childPrices.private ?? '';
+  document.querySelector('[data-pricing-child="private"]').value = childPrices.private ?? '';
+  document.querySelector('[data-pricing-child="group"]').value = childPrices.group ?? '';
+  renderPricing('private', Array.isArray(pricing.private) ? pricing.private : []);
+  renderPricing('group', Array.isArray(pricing.group) ? pricing.group : []);
+  updatePricingVisibility();
   form.pickup.checked = tour ? Boolean(tour.pickup) : true;
   form.is_popular.checked = tour ? Boolean(tour.is_popular) : false;
   renderMainImage(tour?.image_path || '');
   for (const field of listFields) renderListField(field, Array.isArray(tour?.[field]) ? tour[field] : []);
   renderGalleryField(Array.isArray(tour?.gallery) ? tour.gallery : []);
   for (const field of Object.keys(objectFields)) renderObjectField(field, Array.isArray(tour?.[field]) ? tour[field] : []);
+}
+
+function showTourStep(step) {
+  currentTourStep = Math.min(4, Math.max(1, step));
+  document.querySelectorAll('[data-tour-step]').forEach((element) => {
+    element.classList.toggle('hidden', Number(element.dataset.tourStep) !== currentTourStep);
+  });
+  document.querySelectorAll('[data-tour-step-indicator]').forEach((indicator) => {
+    const stepNumber = Number(indicator.dataset.tourStepIndicator);
+    const completed = completedTourSteps.has(stepNumber);
+    const label = indicator.querySelector('[data-tour-step-label]');
+    const check = indicator.querySelector('[data-tour-step-check]');
+    const current = indicator.querySelector('[data-tour-step-current]');
+    label.textContent = `${stepNumber}. ${tourStepLabels[stepNumber - 1]}`;
+    check.classList.toggle('hidden', !completed);
+    current.classList.toggle('hidden', completed || stepNumber !== currentTourStep);
+    current.classList.toggle('grid', !completed && stepNumber === currentTourStep);
+    label.style.color = completed ? '#34d399' : '';
+    check.style.color = completed ? '#34d399' : '';
+    indicator.classList.toggle('font-medium', stepNumber === currentTourStep || completed);
+    indicator.style.color = completed ? '#047857' : '';
+  });
+  document.querySelector('#tourStepBack').classList.toggle('hidden', currentTourStep === 1);
+  document.querySelector('#tourStepNext').classList.toggle('hidden', currentTourStep === 4);
+  document.querySelector('#tourStepSave').classList.toggle('hidden', currentTourStep !== 4);
+}
+
+function tourStepNeedsPricing() {
+  return true;
+}
+
+function validateTourStep(step) {
+  const form = document.querySelector('#tourForm');
+  if (step === 1 && !form.name.value.trim()) {
+    form.name.focus();
+    failure('Add a tour name before continuing.');
+    return false;
+  }
+  if (step === 2 && tourStepNeedsPricing()) {
+    const groupSize = form.group_size.value;
+    if (groupSize === 'Couples' || groupSize === 'Family friendly') {
+      if (Number(form.price.value || 0) <= 0) {
+        form.price.focus();
+        failure('Add a tour price before continuing.');
+        return false;
+      }
+      return true;
+    }
+    const types = groupSize === 'Private' ? ['private'] : groupSize === 'Group' ? ['group'] : ['private', 'group'];
+    const complete = types.every((type) => pricingValues(type).some((tier) => tier.min > 0 && tier.price > 0));
+    if (!complete) {
+      failure('Add at least one complete guest price range before continuing.');
+      return false;
+    }
+  }
+  return true;
+}
+
+function nextTourStep() {
+  if (!validateTourStep(currentTourStep)) return;
+  completedTourSteps.add(currentTourStep);
+  showTourStep(currentTourStep + 1);
 }
 
 function openTourForm(id = 0) {
@@ -602,6 +804,8 @@ function openTourForm(id = 0) {
   const tour = id ? findTour(id) : null;
   if (id && !tour) return failure('Tour not found');
   if (tour) fillTourForm(tour);
+  completedTourSteps.clear();
+  showTourStep(1);
   document.querySelector('#tourFormTitle').textContent = tour ? 'Edit Tour' : 'Add Tour';
   document.querySelector('#tourFormModal').classList.add('active');
 }
@@ -620,6 +824,8 @@ function formDataToTour(form) {
       throw new Error(`${field} must be valid JSON`);
     }
   }
+  syncPricingTiers();
+  data.pricing_tiers = JSON.parse(data.pricing_tiers || '{}');
   data.pickup = form.pickup.checked;
   data.is_popular = form.is_popular.checked;
   data.price = Number(data.price || 0);
@@ -632,6 +838,7 @@ function formDataToTour(form) {
 
 document.addEventListener('input', (event) => {
   if (event.target.matches('[data-item-input], [data-object-key]')) syncAllArrayFields();
+  if (event.target.matches('[data-pricing-min], [data-pricing-max], [data-pricing-price]')) syncPricingTiers();
 });
 
 document.querySelector('#tourForm').addEventListener('submit', async (event) => {
@@ -653,6 +860,12 @@ document.querySelector('#tourForm').addEventListener('submit', async (event) => 
   }
 });
 
+document.querySelector('#tourForm [name="group_size"]').addEventListener('change', updatePricingVisibility);
+document.querySelector('#tourStepNext').addEventListener('click', nextTourStep);
+document.querySelector('#tourStepBack').addEventListener('click', () => {
+  showTourStep(currentTourStep - 1);
+});
+
 async function deleteTour(id) {
   if (!await confirmDelete('Delete this tour?')) return;
   try {
@@ -665,6 +878,7 @@ async function deleteTour(id) {
 }
 
 setDefaults();
+showTourStep(1);
 loadTours();
 JS;
 

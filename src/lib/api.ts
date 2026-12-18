@@ -210,6 +210,12 @@ interface ApiTour {
   rating: number;
   review_count: number;
   price: number;
+  pricing_tiers?: {
+    mode: "both" | "private" | "group" | "none";
+    child_price?: number | { private?: number | null; group?: number | null };
+    private: ApiPricingTier[];
+    group: ApiPricingTier[];
+  };
   currency: string;
   description: string;
   highlights: string[];
@@ -228,6 +234,13 @@ interface ApiTour {
   is_popular?: boolean;
 }
 
+interface ApiPricingTier {
+  min: number;
+  max: number | null;
+  price: number;
+  child_price?: number | { private?: number | null; group?: number | null };
+}
+
 function toTour(tour: ApiTour): Tour {
   return {
     id: String(tour.id),
@@ -240,6 +253,30 @@ function toTour(tour: ApiTour): Tour {
     rating: Number(tour.rating),
     reviewCount: Number(tour.review_count),
     price: Number(tour.price),
+    pricingTiers: tour.pricing_tiers
+      ? {
+          mode: tour.pricing_tiers.mode,
+          childPrice: typeof tour.pricing_tiers.child_price === "object" && tour.pricing_tiers.child_price !== null
+            ? {
+                private: tour.pricing_tiers.child_price.private == null ? null : Number(tour.pricing_tiers.child_price.private),
+                group: tour.pricing_tiers.child_price.group == null ? null : Number(tour.pricing_tiers.child_price.group),
+              }
+            : {
+                private: tour.pricing_tiers.child_price == null ? null : Number(tour.pricing_tiers.child_price),
+                group: tour.pricing_tiers.child_price == null ? null : Number(tour.pricing_tiers.child_price),
+              },
+          private: (tour.pricing_tiers.private || []).map((tier) => ({
+            min: Number(tier.min),
+            max: tier.max === null ? null : Number(tier.max),
+            price: Number(tier.price),
+          })),
+          group: (tour.pricing_tiers.group || []).map((tier) => ({
+            min: Number(tier.min),
+            max: tier.max === null ? null : Number(tier.max),
+            price: Number(tier.price),
+          })),
+        }
+      : undefined,
     currency: tour.currency,
     description: tour.description,
     highlights: tour.highlights,

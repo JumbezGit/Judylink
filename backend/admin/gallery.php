@@ -136,6 +136,7 @@ function fillGalleryForm(item = null) {
   form.span.value = item?.span || 'normal';
   form.sort_order.value = item?.sort_order || nextGallerySortOrder();
   form.image.required = !item;
+  form.image.dataset.sioProcessed = '0';
   document.querySelector('#galleryImageFileName').textContent = item ? 'Keep current image' : 'No image selected';
   const preview = document.querySelector('#galleryPreview');
   const empty = document.querySelector('#galleryPreviewEmpty');
@@ -157,13 +158,29 @@ function nextGallerySortOrder() {
   return galleryItems.reduce((max, item) => Math.max(max, Number(item.sort_order || 0)), 0) + 10;
 }
 
-document.querySelector('#galleryForm').image.addEventListener('change', (event) => {
+document.querySelector('#galleryForm').image.addEventListener('change', async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
-  document.querySelector('#galleryImageFileName').textContent = file.name;
+  let optimizedFile;
+  try {
+    optimizedFile = await SmartImageOptimizer.process(file);
+  } catch (error) {
+    event.target.value = '';
+    failure(error.message || 'Image optimization cancelled');
+    return;
+  }
+  if (!optimizedFile) {
+    event.target.value = '';
+    return;
+  }
+  const transfer = new DataTransfer();
+  transfer.items.add(optimizedFile);
+  event.target.files = transfer.files;
+  event.target.dataset.sioProcessed = '1';
+  document.querySelector('#galleryImageFileName').textContent = optimizedFile.name;
   const preview = document.querySelector('#galleryPreview');
   const empty = document.querySelector('#galleryPreviewEmpty');
-  preview.src = URL.createObjectURL(file);
+  preview.src = URL.createObjectURL(optimizedFile);
   preview.classList.remove('hidden');
   empty.classList.add('hidden');
 });
@@ -201,11 +218,25 @@ document.querySelector('#galleryForm').addEventListener('submit', async (event) 
   form.setAttribute('aria-busy', 'true');
   try {
     form.alt_text.value = form.title.value.trim();
-    await request(api('gallery.php'), {
-      method: 'POST',
-      headers: adminHeaders(),
-      body: new FormData(form),
-    });
+    const selectedFile = form.image.files?.[0];
+    if (selectedFile && form.image.dataset.sioProcessed !== '1') {
+      const optimizedFile = await SmartImageOptimizer.process(selectedFile);
+      if (!optimizedFile) return;
+      const body = new FormData(form);
+      body.delete('image');
+      body.append('image', optimizedFile, optimizedFile.name);
+      await request(api('gallery.php'), {
+        method: 'POST',
+        headers: adminHeaders(),
+        body,
+      });
+    } else {
+      await request(api('gallery.php'), {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: new FormData(form),
+      });
+    }
     await loadGallery();
     closeGalleryModal();
     success('Gallery image uploaded and displayed');
