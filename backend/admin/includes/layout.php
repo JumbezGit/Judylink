@@ -7,6 +7,7 @@ require_once __DIR__ . '/auth.php';
 function admin_header(string $title, string $active): void
 {
     require_admin_page($active);
+    admin_security_log('page_view', 'Opened admin page: ' . $active, null, null, null, ['title' => $title]);
     $token = admin_token();
     $theme = admin_theme();
     $username = admin_username();

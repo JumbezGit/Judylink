@@ -431,3 +431,21 @@ CREATE TABLE IF NOT EXISTS staff_task_guests (
   INDEX idx_staff_task_guests_task (staff_task_id),
   CONSTRAINT fk_staff_task_guests_task FOREIGN KEY (staff_task_id) REFERENCES staff_tasks(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS security_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  username VARCHAR(100) NULL,
+  site_id INT UNSIGNED NULL,
+  event_type VARCHAR(60) NOT NULL,
+  description VARCHAR(255) NOT NULL,
+  ip_address VARCHAR(45) NULL,
+  user_agent VARCHAR(500) NULL,
+  request_method VARCHAR(10) NULL,
+  context JSON NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_security_logs_created_at (created_at),
+  INDEX idx_security_logs_event (event_type),
+  INDEX idx_security_logs_user (user_id),
+  INDEX idx_security_logs_site (site_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

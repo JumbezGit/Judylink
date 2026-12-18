@@ -84,7 +84,70 @@ function admin_ensure_users_table(): void
 
     admin_ensure_settings_table();
     admin_ensure_navigation_table();
+    admin_ensure_security_logs_table();
     $done = true;
+}
+
+function admin_ensure_security_logs_table(): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+
+    try {
+        Database::pdo()->exec(
+            "CREATE TABLE IF NOT EXISTS security_logs (
+                id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                user_id INT UNSIGNED NULL,
+                username VARCHAR(100) NULL,
+                site_id INT UNSIGNED NULL,
+                event_type VARCHAR(60) NOT NULL,
+                description VARCHAR(255) NOT NULL,
+                ip_address VARCHAR(45) NULL,
+                user_agent VARCHAR(500) NULL,
+                request_method VARCHAR(10) NULL,
+                context JSON NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_security_logs_created_at (created_at),
+                INDEX idx_security_logs_event (event_type),
+                INDEX idx_security_logs_user (user_id),
+                INDEX idx_security_logs_site (site_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $done = true;
+    } catch (Throwable) {
+        // Security logging must never prevent an administrator from using the panel.
+    }
+}
+
+function admin_security_log(string $eventType, string $description, ?int $userId = null, ?string $username = null, ?int $siteId = null, array $context = []): void
+{
+    try {
+        admin_ensure_security_logs_table();
+        $user = admin_current_user();
+        $userId ??= $user ? (int) ($user['id'] ?? 0) : null;
+        $username ??= $user ? (string) ($user['username'] ?? '') : null;
+        $siteId ??= admin_selected_site_id() ?: null;
+        $stmt = Database::pdo()->prepare(
+            'INSERT INTO security_logs
+                (user_id, username, site_id, event_type, description, ip_address, user_agent, request_method, context)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            $userId ?: null,
+            $username !== '' ? $username : null,
+            $siteId ?: null,
+            substr(trim($eventType), 0, 60),
+            substr(trim($description), 0, 255),
+            substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45) ?: null,
+            substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 500) ?: null,
+            substr((string) ($_SERVER['REQUEST_METHOD'] ?? ''), 0, 10) ?: null,
+            $context ? json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null,
+        ]);
+    } catch (Throwable) {
+        // Logging is best effort and must not interrupt the original request.
+    }
 }
 
 function admin_ensure_column(string $table, string $column, string $sql): void
@@ -283,6 +346,13 @@ function admin_pages(): array
             'label' => 'Settings',
             'icon' => 'fa-gear',
             'sort_order' => 50,
+            'permission' => true,
+            'navigation' => true,
+        ],
+        'site-logs' => [
+            'label' => 'Site Logs',
+            'icon' => 'fa-shield-halved',
+            'sort_order' => 55,
             'permission' => true,
             'navigation' => true,
         ],
@@ -931,11 +1001,13 @@ function admin_login(string $username, string $password, ?int $requiredSiteId = 
 {
     $user = admin_user_by_username($username);
     if (!$user || !password_verify($password, (string) $user['password_hash'])) {
+        admin_security_log('login_failed', 'Failed administrator login attempt', null, $username);
         return false;
     }
 
     $siteId = (int) ($user['site_id'] ?? 0);
     if ($requiredSiteId !== null && ($requiredSiteId < 1 || $siteId !== $requiredSiteId)) {
+        admin_security_log('login_failed', 'Administrator login rejected for the requested site', (int) $user['id'], (string) $user['username'], $requiredSiteId);
         return false;
     }
     if ($siteId > 0) {
@@ -943,6 +1015,7 @@ function admin_login(string $username, string $password, ?int $requiredSiteId = 
         $siteStmt = Database::pdo()->prepare('SELECT status FROM company_sites WHERE id = ? LIMIT 1');
         $siteStmt->execute([$siteId]);
         if ($siteStmt->fetchColumn() !== 'active') {
+            admin_security_log('login_failed', 'Administrator login rejected because the site is not active', (int) $user['id'], (string) $user['username'], $siteId);
             return false;
         }
     }
@@ -958,11 +1031,13 @@ function admin_login(string $username, string $password, ?int $requiredSiteId = 
     } else {
         unset($_SESSION['hyena_admin_selected_site_id']);
     }
+    admin_security_log('login_success', 'Administrator signed in', (int) $user['id'], (string) $user['username'], $siteId ?: null);
     return true;
 }
 
 function admin_logout(): never
 {
+    admin_security_log('logout', 'Administrator signed out');
     $loginUrl = admin_url();
     $siteId = admin_selected_site_id();
     if ($siteId > 0) {
@@ -1004,13 +1079,16 @@ function require_admin_page(?string $page = null): void
         $page !== null
         && admin_is_super_admin()
         && admin_selected_site_id() < 1
-        && !in_array($page, ['companies', 'sites'], true)
+        && !in_array($page, ['companies', 'sites', 'site-logs'], true)
     ) {
         header('Location: ' . admin_url('select-site'));
         exit;
     }
 
     if ($page !== null && !admin_can_view($page)) {
+        if ($page === 'site-logs') {
+            admin_security_log('access_denied', 'Non-super-admin attempted to open Site Logs');
+        }
         header('Location: ' . admin_first_allowed_url());
         exit;
     }
@@ -1184,6 +1262,10 @@ function admin_can_view(string $page): bool
     $user = admin_current_user();
     if (!$user) {
         return false;
+    }
+
+    if ($page === 'site-logs') {
+        return admin_is_super_admin();
     }
 
     if (($user['role'] ?? 'admin') === 'super_admin' && ($user['username'] ?? '') === ADMIN_USERNAME) {
@@ -1451,6 +1533,16 @@ function admin_navigation_items(bool $includeHidden = false): array
             'sort_order' => 96,
             'permission' => 'sites',
         ];
+        if (admin_is_super_admin()) {
+            $items['site-logs'] = [
+                'label' => 'Site Logs',
+                'href' => admin_url('site-logs'),
+                'icon' => 'fa-shield-halved',
+                'is_visible' => 1,
+                'sort_order' => 97,
+                'permission' => 'site-logs',
+            ];
+        }
         $GLOBALS['admin_navigation_cache'][$cacheKey] = $items;
         return $items;
     }
