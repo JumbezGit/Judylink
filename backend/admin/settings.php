@@ -201,7 +201,7 @@ $brandName = admin_setting('brand_name', 'Judylink');
 $brandSubtitle = admin_setting('brand_subtitle', 'Tours & travel control');
 $brandLogo = admin_setting('brand_logo', '');
 
-admin_header('Settings', 'settings');
+admin_header('System Settings', 'settings');
 ?>
 <style>
   .access-switch {
@@ -269,7 +269,7 @@ admin_header('Settings', 'settings');
 </style>
 <section class="grid gap-4">
   <div class="mb-2">
-    <h2 class="text-xl font-medium">Settings</h2>
+    <h2 class="text-xl font-medium">System Settings</h2>
     <p class="mt-1 text-sm text-slate-500">Manage admin access and system preferences.</p>
   </div>
 

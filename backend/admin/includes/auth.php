@@ -343,7 +343,7 @@ function admin_pages(): array
             'navigation' => true,
         ],
         'settings' => [
-            'label' => 'Settings',
+            'label' => 'System Settings',
             'icon' => 'fa-gear',
             'sort_order' => 50,
             'permission' => true,
@@ -1079,7 +1079,7 @@ function require_admin_page(?string $page = null): void
         $page !== null
         && admin_is_super_admin()
         && admin_selected_site_id() < 1
-        && !in_array($page, ['companies', 'sites', 'site-logs'], true)
+        && !in_array($page, ['dashboard', 'available-sites', 'companies', 'settings', 'sites', 'site-logs'], true)
     ) {
         header('Location: ' . admin_url('select-site'));
         exit;
@@ -1300,7 +1300,7 @@ function admin_first_allowed_url(): string
 function admin_after_login_url(): string
 {
     if (admin_is_super_admin()) {
-        return admin_url('select-site');
+        return admin_url('dashboard');
     }
 
     return admin_first_allowed_url();
@@ -1476,6 +1476,53 @@ function admin_navigation_items(bool $includeHidden = false): array
 
     admin_ensure_navigation_table();
 
+    if ($siteId < 1 && admin_is_super_admin()) {
+        $items = [
+            'dashboard' => [
+                'label' => 'Dashboard',
+                'href' => admin_url('dashboard'),
+                'icon' => 'fa-chart-line',
+                'is_visible' => 1,
+                'sort_order' => 10,
+                'permission' => 'dashboard',
+            ],
+            'available-sites' => [
+                'label' => 'Available Sites',
+                'href' => admin_url('select-site'),
+                'icon' => 'fa-globe',
+                'is_visible' => 1,
+                'sort_order' => 20,
+                'permission' => 'sites',
+            ],
+            'companies' => [
+                'label' => 'Companies',
+                'href' => admin_url('companies'),
+                'icon' => 'fa-building-user',
+                'is_visible' => 1,
+                'sort_order' => 30,
+                'permission' => 'companies',
+            ],
+            'settings' => [
+                'label' => 'System Settings',
+                'href' => admin_url('settings'),
+                'icon' => 'fa-gear',
+                'is_visible' => 1,
+                'sort_order' => 35,
+                'permission' => 'settings',
+            ],
+            'site-logs' => [
+                'label' => 'Site Logs',
+                'href' => admin_url('site-logs'),
+                'icon' => 'fa-shield-halved',
+                'is_visible' => 1,
+                'sort_order' => 40,
+                'permission' => 'site-logs',
+            ],
+        ];
+        $GLOBALS['admin_navigation_cache'][$cacheKey] = $items;
+        return $items;
+    }
+
     if ($siteId > 0 && admin_selected_business_type() !== 'tours-travel') {
         $items = [
             'dashboard' => [
@@ -1510,20 +1557,12 @@ function admin_navigation_items(bool $includeHidden = false): array
             ];
         }
         $items['settings'] = [
-            'label' => 'Settings',
+            'label' => admin_is_super_admin() ? 'System Settings' : 'Settings',
             'href' => admin_url('settings'),
             'icon' => 'fa-gear',
             'is_visible' => 1,
             'sort_order' => 90,
             'permission' => 'settings',
-        ];
-        $items['companies'] = [
-            'label' => 'Companies',
-            'href' => admin_url('companies'),
-            'icon' => 'fa-building-user',
-            'is_visible' => 1,
-            'sort_order' => 95,
-            'permission' => 'companies',
         ];
         $items['sites'] = [
             'label' => 'Sites',
@@ -1562,6 +1601,9 @@ function admin_navigation_items(bool $includeHidden = false): array
             'sort_order' => (int) $row['sort_order'],
             'permission' => $key,
         ];
+    }
+    if ($siteId > 0 || !admin_is_super_admin()) {
+        unset($items['companies']);
     }
     $GLOBALS['admin_navigation_cache'][$cacheKey] = $items;
     return $items;

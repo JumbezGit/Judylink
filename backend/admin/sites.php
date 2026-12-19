@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/layout.php';
 
 admin_ensure_company_registration_tables();
+$siteScopeId = admin_selected_site_id();
 
 function sites_json(array $data, int $status = 200): never
 {
@@ -39,6 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     if ($id < 1) {
         sites_json(['ok' => false, 'error' => 'Site id is required']);
+    }
+    if ($siteScopeId > 0 && $id !== $siteScopeId) {
+        sites_json(['ok' => false, 'error' => 'This site is outside the current site context'], 403);
     }
 
     $pdo = Database::pdo();
@@ -101,7 +105,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pdo = Database::pdo();
 $counts = ['total' => 0, 'active' => 0, 'suspended' => 0, 'pending_setup' => 0, 'archived' => 0];
-$countRows = $pdo->query('SELECT status, COUNT(*) AS total FROM company_sites GROUP BY status')->fetchAll();
+$countSql = 'SELECT status, COUNT(*) AS total FROM company_sites';
+if ($siteScopeId > 0) {
+    $countSql .= ' WHERE id = ' . $siteScopeId;
+}
+$countSql .= ' GROUP BY status';
+$countRows = $pdo->query($countSql)->fetchAll();
 foreach ($countRows as $row) {
     $status = (string) $row['status'];
     $count = (int) $row['total'];
@@ -111,23 +120,25 @@ foreach ($countRows as $row) {
     }
 }
 
-$sites = $pdo->query(
+$sitesSql =
     'SELECT company_sites.*, company_registrations.registration_ref, company_registrations.website_type,
             site_admin.username AS site_admin_username
      FROM company_sites
      INNER JOIN company_registrations ON company_registrations.id = company_sites.company_registration_id
-     LEFT JOIN admin_users AS site_admin ON site_admin.site_id = company_sites.id
-     ORDER BY FIELD(company_sites.status, "pending_setup", "active", "suspended", "archived"), company_sites.created_at DESC
-     LIMIT 500'
-)->fetchAll();
+     LEFT JOIN admin_users AS site_admin ON site_admin.site_id = company_sites.id';
+if ($siteScopeId > 0) {
+    $sitesSql .= ' WHERE company_sites.id = ' . $siteScopeId;
+}
+$sitesSql .= ' ORDER BY FIELD(company_sites.status, "pending_setup", "active", "suspended", "archived"), company_sites.created_at DESC LIMIT 500';
+$sites = $pdo->query($sitesSql)->fetchAll();
 
 admin_header('Sites', 'sites');
 ?>
 <section>
   <div class="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
-      <h2 class="text-xl font-medium">All Sites</h2>
-      <p class="mt-1 text-sm text-slate-500">Super admin control for approved company sites.</p>
+      <h2 class="text-xl font-medium"><?= $siteScopeId > 0 ? 'Current Site' : 'All Sites' ?></h2>
+      <p class="mt-1 text-sm text-slate-500"><?= $siteScopeId > 0 ? 'Site details and controls for the current site.' : 'Super admin control for approved company sites.' ?></p>
     </div>
   </div>
 

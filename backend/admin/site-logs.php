@@ -15,8 +15,15 @@ $pdo = Database::pdo();
 $event = trim((string) ($_GET['event'] ?? ''));
 $username = trim((string) ($_GET['username'] ?? ''));
 $siteId = (int) ($_GET['site_id'] ?? 0);
+$selectedSiteId = admin_selected_site_id();
+$siteScoped = $selectedSiteId > 0;
+if ($siteScoped) {
+    $siteId = $selectedSiteId;
+}
 $from = trim((string) ($_GET['from'] ?? ''));
 $to = trim((string) ($_GET['to'] ?? ''));
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 25;
 $where = [];
 $params = [];
 
@@ -41,17 +48,34 @@ if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
     $params[] = $to . ' 23:59:59';
 }
 
+$whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+$countStmt = $pdo->prepare('SELECT COUNT(*) FROM security_logs AS logs' . $whereSql);
+$countStmt->execute($params);
+$totalLogs = (int) $countStmt->fetchColumn();
+$totalPages = max(1, (int) ceil($totalLogs / $perPage));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $perPage;
+
 $sql = 'SELECT logs.*, sites.site_name
         FROM security_logs AS logs
         LEFT JOIN company_sites AS sites ON sites.id = logs.site_id'
-    . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
-    . ' ORDER BY logs.created_at DESC, logs.id DESC LIMIT 500';
+    . $whereSql
+    . ' ORDER BY logs.created_at DESC, logs.id DESC LIMIT ' . $perPage . ' OFFSET ' . $offset;
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $logs = $stmt->fetchAll();
 $sites = admin_available_sites();
-$usernames = $pdo->query("SELECT DISTINCT username FROM security_logs WHERE username IS NOT NULL AND username <> '' ORDER BY username ASC")->fetchAll(PDO::FETCH_COLUMN);
+if ($siteScoped) {
+    $sites = array_values(array_filter($sites, static fn (array $site): bool => (int) $site['id'] === $selectedSiteId));
+    $usernameStmt = $pdo->prepare("SELECT DISTINCT username FROM security_logs WHERE site_id = ? AND username IS NOT NULL AND username <> '' ORDER BY username ASC");
+    $usernameStmt->execute([$selectedSiteId]);
+    $usernames = $usernameStmt->fetchAll(PDO::FETCH_COLUMN);
+} else {
+    $usernames = $pdo->query("SELECT DISTINCT username FROM security_logs WHERE username IS NOT NULL AND username <> '' ORDER BY username ASC")->fetchAll(PDO::FETCH_COLUMN);
+}
 $eventTypes = ['login_success', 'login_failed', 'logout', 'page_view'];
+$paginationQuery = $_GET;
+unset($paginationQuery['page']);
 
 function site_logs_h(mixed $value): string
 {
@@ -115,7 +139,7 @@ admin_header('Site Logs', 'site-logs');
       </select>
     </label>
     <label class="col-md-3 grid gap-1.5 text-sm font-medium text-slate-700">Site
-      <select class="form-control" name="site_id"><option value="0">All sites</option><?php foreach ($sites as $site): ?><option value="<?= (int) $site['id'] ?>" <?= $siteId === (int) $site['id'] ? 'selected' : '' ?>><?= site_logs_h($site['site_name']) ?></option><?php endforeach; ?></select>
+      <?php if ($siteScoped): ?><input class="form-control" value="<?= site_logs_h($sites[0]['site_name'] ?? 'Current site') ?>" readonly><input type="hidden" name="site_id" value="<?= $selectedSiteId ?>"><?php else: ?><select class="form-control" name="site_id"><option value="0">All sites</option><?php foreach ($sites as $site): ?><option value="<?= (int) $site['id'] ?>" <?= $siteId === (int) $site['id'] ? 'selected' : '' ?>><?= site_logs_h($site['site_name']) ?></option><?php endforeach; ?></select><?php endif; ?>
     </label>
     <label class="col-md-3 grid gap-1.5 text-sm font-medium text-slate-700">From<input class="form-control" name="from" type="date" value="<?= site_logs_h($from) ?>"></label>
     <label class="col-md-3 grid gap-1.5 text-sm font-medium text-slate-700">To<input class="form-control" name="to" type="date" value="<?= site_logs_h($to) ?>"></label>
@@ -124,7 +148,7 @@ admin_header('Site Logs', 'site-logs');
   </form>
 
   <div class="admin-card overflow-x-auto p-0">
-    <div class="flex items-center justify-between gap-3 border-b border-slate-200 p-4"><h3 class="font-medium">Security activity</h3><span class="text-sm text-slate-500"><?= count($logs) ?> records</span></div>
+    <div class="flex items-center justify-between gap-3 border-b border-slate-200 p-4"><h3 class="font-medium">Security activity</h3><span class="text-sm text-slate-500"><?= $totalLogs ?> records</span></div>
     <table class="site-logs-table">
       <thead><tr><th>Date & time</th><th>Event</th><th>Administrator</th><th>Site</th><th>Description</th><th>IP address</th></tr></thead>
       <tbody>
@@ -142,6 +166,21 @@ admin_header('Site Logs', 'site-logs');
       </tbody>
     </table>
   </div>
+  <?php if ($totalPages > 1): ?>
+    <nav class="flex flex-wrap items-center justify-between gap-3" aria-label="Security activity pages">
+      <span class="text-sm text-slate-500">Page <?= $page ?> of <?= $totalPages ?></span>
+      <div class="flex items-center gap-2">
+        <?php if ($page > 1): ?>
+          <?php $paginationQuery['page'] = $page - 1; ?>
+          <a class="secondary inline-flex items-center no-underline" href="<?= site_logs_h(admin_url('site-logs') . '?' . http_build_query($paginationQuery)) ?>"><i class="fa-solid fa-chevron-left"></i>Previous</a>
+        <?php endif; ?>
+        <?php if ($page < $totalPages): ?>
+          <?php $paginationQuery['page'] = $page + 1; ?>
+          <a class="secondary inline-flex items-center no-underline" href="<?= site_logs_h(admin_url('site-logs') . '?' . http_build_query($paginationQuery)) ?>">Next<i class="fa-solid fa-chevron-right"></i></a>
+        <?php endif; ?>
+      </div>
+    </nav>
+  <?php endif; ?>
 </section>
 <?php
 admin_footer();

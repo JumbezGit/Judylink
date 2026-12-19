@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/includes/auth.php';
-require_admin_page();
+require_once __DIR__ . '/includes/layout.php';
+if (admin_is_super_admin() && (string) ($_GET['switch'] ?? '') === '1') {
+    unset($_SESSION['hyena_admin_selected_site_id']);
+}
+require_admin_page('available-sites');
 
 if (!admin_is_super_admin()) {
     header('Location: ' . admin_first_allowed_url());
@@ -25,59 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $selectionError = 'Choose a valid site to continue.';
 }
 
-$username = admin_username();
-$theme = admin_theme();
-$token = admin_token();
-?><!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Choose a Site | Judylink</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script>
-    if (<?= json_encode($theme) ?> === 'dark') document.documentElement.classList.add('site-dark-ready');
-  </script>
-  <link rel="stylesheet" href="/backend/assets/admin.css?v=1">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <style>
-    body { font-family: 'Poppins', sans-serif; }
-    .site-dark-ready { color-scheme: dark; }
-    .site-dark-ready body { background: #0f172a !important; color: #e2e8f0 !important; }
-    .site-dark-ready .site-header,
-    .site-dark-ready .site-card { border-color: #334155 !important; background: #1e293b !important; }
-    .site-dark-ready .site-icon,
-    .site-dark-ready .site-meta,
-    .site-dark-ready .header-action { background: #334155 !important; color: #cbd5e1 !important; }
-    .site-dark-ready .site-logo { border-color: #e2e8f0 !important; background: #fff !important; }
-    .site-dark-ready .text-slate-900,
-    .site-dark-ready .text-slate-800,
-    .site-dark-ready .text-slate-700 { color: #e2e8f0 !important; }
-    .site-dark-ready .text-slate-500 { color: #94a3b8 !important; }
-  </style>
-</head>
-<body class="min-h-screen bg-slate-100 text-slate-900">
-  <header class="site-header sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-    <div class="mx-auto flex w-full max-w-screen-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-      <div class="flex min-w-0 items-center gap-3">
-        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-sky-500 text-lg text-white shadow-lg shadow-sky-500/20"><i class="fa-solid fa-globe"></i></span>
-        <div>
-          <p class="text-sm font-semibold text-sky-600">Judylink</p>
-          <h1 class="truncate text-base font-bold tracking-tight sm:text-lg">Choose a site to manage</h1>
-        </div>
-      </div>
-      <div class="flex shrink-0 items-center gap-2 text-sm text-slate-500">
-        <span class="hidden sm:inline">Signed in as <strong class="font-semibold text-slate-700"><?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?></strong></span>
-        <button id="siteThemeButton" class="header-action grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-700 transition hover:bg-slate-200" type="button" onclick="toggleSiteTheme()" aria-label="Change color mode" title="Change color mode"><i class="fa-solid <?= $theme === 'dark' ? 'fa-sun' : 'fa-moon' ?>"></i></button>
-        <a class="header-action inline-flex h-9 items-center gap-2 rounded-lg bg-slate-100 px-3 font-semibold text-slate-700 no-underline transition hover:bg-slate-200" href="<?= htmlspecialchars(admin_url(), ENT_QUOTES, 'UTF-8') ?>?logout=1"><i class="fa-solid fa-right-from-bracket"></i><span class="hidden sm:inline">Logout</span></a>
-      </div>
-    </div>
-  </header>
-
-  <main class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+admin_header('Available Sites', 'available-sites');
+?>
+<section>
       <div class="mb-5">
         <h2 class="text-lg font-bold">Available sites</h2>
         <p class="mt-1 text-sm text-slate-500">Select the website you want to work with. You can switch sites later from the admin header.</p>
@@ -128,34 +81,8 @@ $token = admin_token();
           <a class="mt-5 inline-flex rounded-xl bg-sky-500 px-4 py-3 text-sm font-bold text-white" href="<?= htmlspecialchars(admin_url('companies'), ENT_QUOTES, 'UTF-8') ?>">Open company registrations</a>
         </div>
       <?php endif; ?>
-  </main>
+  </section>
   <script>
-    const siteThemeToken = <?= json_encode($token) ?>;
-    const siteSettingsUrl = <?= json_encode(admin_url('settings/')) ?>;
-
-    async function toggleSiteTheme() {
-      const root = document.documentElement;
-      const buttonIcon = document.querySelector('#siteThemeButton i');
-      const dark = !root.classList.contains('site-dark-ready');
-      const theme = dark ? 'dark' : 'light';
-      root.classList.toggle('site-dark-ready', dark);
-      buttonIcon.className = dark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
-      localStorage.setItem('hyenaAdminTheme', theme);
-
-      const body = new FormData();
-      body.set('action', 'theme');
-      body.set('theme', theme);
-      try {
-        await fetch(siteSettingsUrl, {
-          method: 'POST',
-          headers: { 'X-Admin-Token': siteThemeToken },
-          body,
-        });
-      } catch (error) {
-        console.error('Could not save color mode', error);
-      }
-    }
-
     function showAdminUpdateNotice() {
       const noticeKey = 'judylinkAdminUpdateNotice:tour-wizard-v2';
       try {
@@ -176,5 +103,4 @@ $token = admin_token();
 
     showAdminUpdateNotice();
   </script>
-</body>
-</html>
+<?php admin_footer(); ?>

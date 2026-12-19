@@ -10,7 +10,7 @@ if (isset($_GET['logout'])) {
 
 if (admin_is_logged_in()) {
     $destination = admin_is_super_admin() && admin_selected_site_id() < 1
-        ? admin_url('select-site')
+        ? admin_url('dashboard')
         : admin_first_allowed_url();
     header('Location: ' . $destination);
     exit;
