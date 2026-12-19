@@ -263,23 +263,29 @@ function admin_header(string $title, string $active): void
           <div id="status" class="hidden"></div>
           <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
             <span class="hidden max-w-32 truncate text-sm text-slate-600 sm:inline"><?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?></span>
+            <?php if ($isSuperAdmin && $selectedSite): ?>
+              <a class="hidden items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-2 text-sm font-medium text-slate-700 no-underline transition hover:bg-slate-200 sm:inline-flex" href="<?= htmlspecialchars(admin_url('select-site') . '?switch=1', ENT_QUOTES, 'UTF-8') ?>" title="Leave current site">
+                <i class="fa-solid fa-arrow-right-arrow-left text-sky-600"></i>
+                Leave Site
+              </a>
+            <?php endif; ?>
             <div id="adminAccountMenuWrap" class="relative">
-              <button class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-slate-100 px-2.5 text-sm text-slate-700 transition hover:bg-slate-200" type="button" onclick="event.stopPropagation(); toggleAdminAccountMenu()" aria-label="Open account menu" title="Account menu" aria-haspopup="true" aria-expanded="false">
-                <i class="fa-solid fa-power-off"></i>
-                <i class="fa-solid fa-chevron-down text-[9px]"></i>
-              </button>
-              <div id="adminAccountMenu" class="absolute right-0 top-11 z-50 hidden w-48 overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
-                <?php if ($isSuperAdmin): ?>
-                  <a href="<?= htmlspecialchars(admin_url('select-site'), ENT_QUOTES, 'UTF-8') ?>" class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-700 no-underline transition hover:bg-slate-100">
-                    <i class="fa-solid fa-arrow-right-arrow-left w-4 text-sky-600"></i>
-                    Change Site
-                  </a>
-                <?php endif; ?>
+              <?php if ($isSuperAdmin): ?>
+                <button class="inline-flex h-9 w-9 items-center justify-center rounded-md bg-slate-100 text-sm text-slate-700 transition hover:bg-slate-200" type="button" onclick="confirmLogout()" aria-label="Logout" title="Logout">
+                  <i class="fa-solid fa-power-off"></i>
+                </button>
+              <?php else: ?>
+                <button class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-slate-100 px-2.5 text-sm text-slate-700 transition hover:bg-slate-200" type="button" onclick="event.stopPropagation(); toggleAdminAccountMenu()" aria-label="Open account menu" title="Account menu" aria-haspopup="true" aria-expanded="false">
+                  <i class="fa-solid fa-power-off"></i>
+                  <i class="fa-solid fa-chevron-down text-[9px]"></i>
+                </button>
+                <div id="adminAccountMenu" class="absolute right-0 top-11 z-50 hidden w-48 overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
                 <button class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-red-50" type="button" onclick="confirmLogout()">
                   <i class="fa-solid fa-right-from-bracket w-4"></i>
                   Logout
                 </button>
-              </div>
+                </div>
+              <?php endif; ?>
             </div>
           </div>
         </div>

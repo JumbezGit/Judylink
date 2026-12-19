@@ -166,6 +166,16 @@ CREATE TABLE IF NOT EXISTS staff_invites (
   INDEX idx_staff_invites_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS developed_sites (
+  id VARCHAR(60) PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  app_url VARCHAR(255) NULL,
+  business_type VARCHAR(60) NOT NULL DEFAULT 'general-business',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS company_registrations (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   registration_ref VARCHAR(32) NOT NULL UNIQUE,
@@ -227,6 +237,7 @@ CREATE TABLE IF NOT EXISTS company_sites (
   primary_domain VARCHAR(180) NULL,
   plan_id VARCHAR(60) NOT NULL,
   plan_name VARCHAR(100) NOT NULL,
+  developed_site_id VARCHAR(60) NOT NULL,
   business_type VARCHAR(60) NOT NULL DEFAULT 'tours-travel',
   owner_name VARCHAR(180) NOT NULL,
   owner_email VARCHAR(180) NOT NULL,
@@ -448,4 +459,21 @@ CREATE TABLE IF NOT EXISTS security_logs (
   INDEX idx_security_logs_event (event_type),
   INDEX idx_security_logs_user (user_id),
   INDEX idx_security_logs_site (site_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS business_plans (
+  id VARCHAR(60) PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  website_type VARCHAR(120) NOT NULL,
+  developed_site_id VARCHAR(60) NOT NULL,
+  business_type VARCHAR(60) NOT NULL DEFAULT 'general-business',
+  icon VARCHAR(80) NOT NULL DEFAULT 'fa-briefcase',
+  audience TEXT NOT NULL,
+  monthly_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  setup_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  billing VARCHAR(40) NOT NULL DEFAULT 'per month',
+  features JSON NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_business_plans_developed_site_id (developed_site_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

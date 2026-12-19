@@ -62,15 +62,27 @@ function companies_provision_site(PDO $pdo, int $registrationId, ?int $adminId):
     $siteRef = 'SITE-' . date('Y') . '-' . random_int(10000, 99999);
     $siteSlug = companies_unique_site_slug($pdo, (string) $registration['company_name'], $registrationId);
     $apiKey = 'judy_' . bin2hex(random_bytes(24));
+    $planStmt = $pdo->prepare('SELECT developed_site_id, business_type FROM business_plans WHERE id = ? LIMIT 1');
+    $planStmt->execute([(string) $registration['plan_id']]);
+    $plan = $planStmt->fetch() ?: [];
+    $developedSiteId = (string) ($plan['developed_site_id'] ?? '');
+    $businessType = (string) ($plan['business_type'] ?? 'general-business');
+    if (!array_key_exists($developedSiteId, admin_developed_site_options())) {
+        $developedSiteId = $businessType;
+    }
+    if (!array_key_exists($businessType, admin_business_profiles())) {
+        $businessType = 'general-business';
+    }
     $siteStmt = $pdo->prepare(
         'INSERT INTO company_sites (
-            company_registration_id, site_ref, site_name, site_slug, api_key, plan_id, plan_name, business_type,
+            company_registration_id, site_ref, site_name, site_slug, api_key, plan_id, plan_name, developed_site_id, business_type,
             owner_name, owner_email, owner_phone, status, setup_status, created_by, activated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "active", "pending", ?, NOW())
         ON DUPLICATE KEY UPDATE
             site_name = VALUES(site_name),
             plan_id = VALUES(plan_id),
             plan_name = VALUES(plan_name),
+            developed_site_id = VALUES(developed_site_id),
             business_type = VALUES(business_type),
             owner_name = VALUES(owner_name),
             owner_email = VALUES(owner_email),
@@ -87,7 +99,8 @@ function companies_provision_site(PDO $pdo, int $registrationId, ?int $adminId):
         $apiKey,
         $registration['plan_id'],
         $registration['plan_name'],
-        $registration['plan_id'],
+        $developedSiteId,
+        $businessType,
         $registration['owner_name'],
         $registration['email'],
         $registration['phone'],

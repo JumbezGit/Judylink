@@ -1,4 +1,4 @@
-const CACHE_VERSION = "judylink-pwa-v4";
+const CACHE_VERSION = "judylink-pwa-v5";
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const APP_SHELL = ["/", "/manifest.webmanifest", "/pwa-icon.svg", "/pwa-logo.webp"];
 

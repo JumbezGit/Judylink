@@ -18,13 +18,22 @@ function clean_company_string(mixed $value): string
 
 function company_plans(): array
 {
-    return [
-        'tours-travel' => ['name' => 'Tours & Travel', 'type' => 'Tour & Travel', 'reference' => 'TOURS', 'monthly' => 99000.00, 'setup' => 249000.00],
-        'hotels-lodges' => ['name' => 'Hotels & Lodges', 'type' => 'Hotel / Lodge', 'reference' => 'HOTELS', 'monthly' => 129000.00, 'setup' => 299000.00],
-        'stationery-printing' => ['name' => 'Stationery & Printing', 'type' => 'Stationery & Printing', 'reference' => 'STATIONERY', 'monthly' => 69000.00, 'setup' => 179000.00],
-        'car-rental' => ['name' => 'Car Rental', 'type' => 'Car Rental', 'reference' => 'CARRENTAL', 'monthly' => 99000.00, 'setup' => 249000.00],
-        'general-business' => ['name' => 'General Business', 'type' => 'General Business', 'reference' => 'GENERAL', 'monthly' => 79000.00, 'setup' => 199000.00],
-    ];
+    $references = ['tours-travel' => 'TOURS', 'hotels-lodges' => 'HOTELS', 'stationery-printing' => 'STATIONERY', 'car-rental' => 'CARRENTAL', 'general-business' => 'GENERAL'];
+    $rows = Database::pdo()->query('SELECT id, name, website_type, developed_site_id, business_type, monthly_price, setup_fee FROM business_plans WHERE is_active = 1 ORDER BY sort_order, id')->fetchAll();
+    $plans = [];
+    foreach ($rows as $row) {
+        $id = (string) $row['id'];
+        $plans[$id] = [
+            'name' => (string) $row['name'],
+            'type' => (string) $row['website_type'],
+            'businessType' => (string) $row['business_type'],
+            'developedSiteId' => (string) ($row['developed_site_id'] ?? ''),
+            'reference' => $references[$id] ?? strtoupper(substr(preg_replace('/[^a-z0-9]/i', '', $id), 0, 12)),
+            'monthly' => (float) $row['monthly_price'],
+            'setup' => (float) $row['setup_fee'],
+        ];
+    }
+    return $plans;
 }
 
 function payment_return_url(string $registrationRef, string $paymentReference, bool $cancelled = false): string

@@ -19,13 +19,13 @@ import {
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
-import { createCompanyRegistration, fetchCompanyPaymentStatus } from "../lib/api";
+import { createCompanyRegistration, fetchBusinessPlans, fetchCompanyPaymentStatus } from "../lib/api";
 
 type Plan = {
   id: string;
   name: string;
   websiteType: string;
-  icon: LucideIcon;
+  icon: LucideIcon | string;
   audience: string;
   price: number;
   setupFee: number;
@@ -118,6 +118,18 @@ const plans: Plan[] = [
 
 const formatTzs = (amount: number) => `TZS ${amount.toLocaleString("en-TZ")}`;
 
+const emptyPlan: Plan = {
+  id: "",
+  name: "",
+  websiteType: "",
+  icon: BriefcaseBusiness,
+  audience: "",
+  price: 0,
+  setupFee: 0,
+  billing: "per month",
+  features: [],
+};
+
 const registrationSteps = ["Business Type", "Registration", "Payment", "Complete"];
 
 function RegistrationSteps({ currentStep }: { currentStep: number }) {
@@ -154,6 +166,19 @@ function RegistrationSteps({ currentStep }: { currentStep: number }) {
 }
 
 export default function Plans() {
+  const [availablePlans, setAvailablePlans] = useState<Plan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [plansError, setPlansError] = useState(false);
+  useEffect(() => {
+    fetchBusinessPlans().then((remotePlans) => {
+      const iconById = new Map(plans.map((plan) => [plan.id, plan.icon]));
+      setAvailablePlans(remotePlans.map((plan) => ({ ...plan, icon: plan.icon || iconById.get(plan.id) || BriefcaseBusiness })));
+      setPlansLoading(false);
+    }).catch(() => {
+      setPlansLoading(false);
+      setPlansError(true);
+    });
+  }, []);
   const superAdminLoginUrl = import.meta.env.VITE_ADMIN_URL || "/backend/secure-operation-4f2a/";
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedPlanId, setSelectedPlanId] = useState("tours-travel");
@@ -218,8 +243,8 @@ export default function Plans() {
   }, []);
 
   const selectedPlan = useMemo(
-    () => plans.find((plan) => plan.id === selectedPlanId) || plans[0],
-    [selectedPlanId],
+    () => availablePlans.find((plan) => plan.id === selectedPlanId) || availablePlans[0] || emptyPlan,
+    [availablePlans, selectedPlanId],
   );
   const firstPayment = selectedPlan.price + selectedPlan.setupFee;
 
@@ -413,10 +438,18 @@ export default function Plans() {
               </h2>
               <p className="mt-2 text-sm text-[#172033]/55">Select the system that best matches your business, then continue to registration.</p>
             </div>
+            {plansLoading ? (
+              <div className="mb-8 flex items-center justify-center gap-2 rounded-2xl border border-[#2FABE1]/20 bg-white px-6 py-12 text-sm font-semibold text-[#172033]/60">
+                <Loader2 className="animate-spin text-[#2FABE1]" size={18} /> Loading available business plans...
+              </div>
+            ) : plansError || availablePlans.length === 0 ? (
+              <div className="mb-8 rounded-2xl border border-red-200 bg-red-50 px-6 py-12 text-center text-sm font-semibold text-red-700">
+                Business plans could not be loaded. Please refresh the page or try again later.
+              </div>
+            ) : (
             <div className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {plans.map((plan, index) => {
+          {availablePlans.map((plan, index) => {
             const isSelected = selectedPlanId === plan.id;
-            const PlanIcon = plan.icon;
             return (
               <motion.div
                 key={plan.id}
@@ -443,7 +476,7 @@ export default function Plans() {
                 }`}
               >
                 <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-[#2FABE1]/10 text-[#2FABE1]">
-                  <PlanIcon size={21} />
+                  {typeof plan.icon === "string" ? <i className={`fa-solid ${plan.icon} text-lg`} aria-hidden="true" /> : (() => { const PlanIcon = plan.icon; return <PlanIcon size={21} />; })()}
                 </div>
                 <h2 className="text-xl font-black text-[#172033]" style={{ fontFamily: "Poppins, sans-serif" }}>{plan.name}</h2>
                 <p className="mt-2 min-h-12 text-sm leading-6 text-[#172033]/55">{plan.audience}</p>
@@ -482,6 +515,7 @@ export default function Plans() {
             );
           })}
             </div>
+            )}
           </>
         )}
 

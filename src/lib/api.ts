@@ -19,6 +19,29 @@ const BACKEND_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, "");
 const SITE_SLUG = String(import.meta.env.VITE_SITE_SLUG || "").trim();
 const SITE_API_KEY = String(import.meta.env.VITE_SITE_API_KEY || "").trim();
 
+export type BusinessPlanContent = {
+  id: string;
+  name: string;
+  websiteType: string;
+  businessType?: string;
+  developedSiteId?: string;
+  developedSiteName?: string;
+  developedSiteUrl?: string;
+  icon: string;
+  audience: string;
+  price: number;
+  setupFee: number;
+  billing: string;
+  features: string[];
+};
+
+export async function fetchBusinessPlans(): Promise<BusinessPlanContent[]> {
+  const response = await fetch(`${API_BASE_URL}/business-plans.php`, { cache: "no-store" });
+  const data = await readApiJson(response, "Could not load business plans");
+  if (!data?.ok || !Array.isArray(data.plans)) throw new Error("Could not load business plans");
+  return data.plans as BusinessPlanContent[];
+}
+
 function siteApiUrl(path: string) {
   const url = new URL(`${API_BASE_URL}/${path}`, window.location.origin);
   if (SITE_SLUG) url.searchParams.set("site", SITE_SLUG);

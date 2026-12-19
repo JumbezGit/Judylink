@@ -225,54 +225,39 @@ function admin_ensure_site_data_isolation(): void
         admin_ensure_index('tours', 'uq_tours_site_slug', 'ALTER TABLE tours ADD UNIQUE INDEX uq_tours_site_slug (site_id, slug)');
     }
 
-    $defaultSiteId = (int) ($pdo->query(
-        "SELECT id FROM company_sites ORDER BY FIELD(status, 'active', 'pending_setup', 'suspended', 'archived'), id LIMIT 1"
-    )->fetchColumn() ?: 0);
-    if ($defaultSiteId < 1) {
-        $done = true;
-        return;
-    }
-
-    if (admin_table_exists('tours')) {
-        $pdo->prepare('UPDATE tours SET site_id = ? WHERE site_id IS NULL')->execute([$defaultSiteId]);
-    }
-    if (admin_table_exists('gallery_items')) {
-        $pdo->prepare('UPDATE gallery_items SET site_id = ? WHERE site_id IS NULL')->execute([$defaultSiteId]);
-    }
-    if (admin_table_exists('staff_invites')) {
-        $pdo->prepare('UPDATE staff_invites SET site_id = ? WHERE site_id IS NULL')->execute([$defaultSiteId]);
-    }
+    // Leave top-level legacy rows unmapped until an administrator identifies
+    // their owner. Assigning them to an arbitrary site can leak tenant data.
     if (admin_table_exists('bookings')) {
         $pdo->prepare(
             'UPDATE bookings AS bookings
              LEFT JOIN tours ON tours.id = bookings.tour_id
-             SET bookings.site_id = COALESCE(tours.site_id, ?)
+             SET bookings.site_id = tours.site_id
              WHERE bookings.site_id IS NULL'
-        )->execute([$defaultSiteId]);
+        )->execute();
     }
     if (admin_table_exists('staffs')) {
         $pdo->prepare(
             'UPDATE staffs AS staffs
              LEFT JOIN staff_invites ON staff_invites.id = staffs.invite_id
-             SET staffs.site_id = COALESCE(staff_invites.site_id, ?)
+             SET staffs.site_id = staff_invites.site_id
              WHERE staffs.site_id IS NULL'
-        )->execute([$defaultSiteId]);
+        )->execute();
     }
     if (admin_table_exists('staff_uploads')) {
         $pdo->prepare(
             'UPDATE staff_uploads AS uploads
              LEFT JOIN staffs ON staffs.id = uploads.staff_id
-             SET uploads.site_id = COALESCE(staffs.site_id, ?)
+             SET uploads.site_id = staffs.site_id
              WHERE uploads.site_id IS NULL'
-        )->execute([$defaultSiteId]);
+        )->execute();
     }
     if (admin_table_exists('staff_tasks')) {
         $pdo->prepare(
             'UPDATE staff_tasks AS tasks
              LEFT JOIN staffs ON staffs.id = tasks.staff_id
-             SET tasks.site_id = COALESCE(staffs.site_id, ?)
+             SET tasks.site_id = staffs.site_id
              WHERE tasks.site_id IS NULL'
-        )->execute([$defaultSiteId]);
+        )->execute();
     }
     $done = true;
 }
@@ -328,6 +313,13 @@ function admin_pages(): array
             'permission' => true,
             'navigation' => true,
         ],
+        'business-plans' => [
+            'label' => 'Plans',
+            'icon' => 'fa-tags',
+            'sort_order' => 48,
+            'permission' => true,
+            'navigation' => true,
+        ],
         'sites' => [
             'label' => 'Sites',
             'icon' => 'fa-globe',
@@ -343,7 +335,7 @@ function admin_pages(): array
             'navigation' => true,
         ],
         'settings' => [
-            'label' => 'Settings',
+            'label' => 'Setting',
             'icon' => 'fa-gear',
             'sort_order' => 50,
             'permission' => true,
@@ -363,6 +355,17 @@ function admin_pages(): array
             'permission' => true,
             'navigation' => false,
         ],
+    ];
+}
+
+function admin_business_plan_defaults(): array
+{
+    return [
+        ['id' => 'tours-travel', 'name' => 'Tours & Travel', 'website_type' => 'Tour & Travel', 'business_type' => 'tours-travel', 'icon' => 'fa-map-location-dot', 'audience' => 'For tour operators, travel agencies, guides, and destination companies', 'monthly_price' => 99000, 'setup_fee' => 249000, 'billing' => 'per month', 'features' => ['Tour packages and itinerary manager', 'Online booking and customer requests', 'Destination gallery and pricing', 'Staff, guide, and task management'], 'sort_order' => 10],
+        ['id' => 'hotels-lodges', 'name' => 'Hotels & Lodges', 'website_type' => 'Hotel / Lodge', 'business_type' => 'hotels-lodges', 'icon' => 'fa-building', 'audience' => 'For hotels, lodges, apartments, resorts, and guest houses', 'monthly_price' => 129000, 'setup_fee' => 299000, 'billing' => 'per month', 'features' => ['Room and accommodation listings', 'Reservation and availability requests', 'Seasonal rates and special offers', 'Guest records and booking management'], 'sort_order' => 20],
+        ['id' => 'stationery-printing', 'name' => 'Stationery & Printing', 'website_type' => 'Stationery & Printing', 'business_type' => 'stationery-printing', 'icon' => 'fa-print', 'audience' => 'For stationery shops, printers, office suppliers, and copy centres', 'monthly_price' => 69000, 'setup_fee' => 179000, 'billing' => 'per month', 'features' => ['Product and service catalogue', 'Customer quotation requests', 'Printing order specifications', 'Offers, gallery, and contact tools'], 'sort_order' => 30],
+        ['id' => 'car-rental', 'name' => 'Car Rental', 'website_type' => 'Car Rental', 'business_type' => 'car-rental', 'icon' => 'fa-car-side', 'audience' => 'For vehicle rental companies, drivers, and transfer operators', 'monthly_price' => 99000, 'setup_fee' => 249000, 'billing' => 'per month', 'features' => ['Vehicle catalogue and daily rates', 'Rental and transfer requests', 'Driver and vehicle availability', 'Customer and booking management'], 'sort_order' => 40],
+        ['id' => 'general-business', 'name' => 'General Business', 'website_type' => 'General Business', 'business_type' => 'general-business', 'icon' => 'fa-briefcase', 'audience' => 'For shops, service providers, consultants, and growing companies', 'monthly_price' => 79000, 'setup_fee' => 199000, 'billing' => 'per month', 'features' => ['Company profile and service pages', 'Products, projects, and gallery', 'Customer enquiry management', 'Custom branding and contact forms'], 'sort_order' => 50],
     ];
 }
 
@@ -426,6 +429,30 @@ function admin_business_profile(string $businessType = ''): array
 {
     $profiles = admin_business_profiles();
     return $profiles[$businessType] ?? $profiles['general-business'];
+}
+
+function admin_developed_site_options(): array
+{
+    static $options;
+    if (is_array($options)) {
+        return $options;
+    }
+    try {
+        $rows = Database::pdo()->query(
+            'SELECT id, name, app_url, business_type FROM developed_sites WHERE is_active = 1 ORDER BY sort_order, name'
+        )->fetchAll();
+        $options = [];
+        foreach ($rows as $row) {
+            $options[(string) $row['id']] = [
+                'label' => (string) $row['name'],
+                'app_url' => (string) ($row['app_url'] ?? ''),
+                'business_type' => (string) ($row['business_type'] ?? 'general-business'),
+            ];
+        }
+    } catch (Throwable) {
+        $options = [];
+    }
+    return $options;
 }
 
 function admin_all_feature_permissions(): array
@@ -676,7 +703,7 @@ function admin_ensure_staff_tables(): void
 function admin_ensure_company_registration_tables(): void
 {
     static $done = false;
-    $schemaVersion = '2026-11-16-admin-pwa-v1';
+    $schemaVersion = '2026-12-19-business-plans-developed-sites-v3';
     if ($done) {
         return;
     }
@@ -686,6 +713,24 @@ function admin_ensure_company_registration_tables(): void
     }
 
     $pdo = Database::pdo();
+    $pdo->exec(
+        "CREATE TABLE IF NOT EXISTS developed_sites (
+            id VARCHAR(60) PRIMARY KEY,
+            name VARCHAR(120) NOT NULL,
+            app_url VARCHAR(255) NULL,
+            business_type VARCHAR(60) NOT NULL DEFAULT 'general-business',
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            sort_order INT NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $developedSiteSeed = $pdo->prepare(
+        'INSERT IGNORE INTO developed_sites (id, name, app_url, business_type, sort_order) VALUES (?, ?, ?, ?, ?)'
+    );
+    foreach (admin_business_profiles() as $siteId => $profile) {
+        $developedSiteSeed->execute([$siteId, $profile['label'], null, $siteId, ((int) ($profile['sort_order'] ?? 0))]);
+    }
+
     $pdo->exec(
         "CREATE TABLE IF NOT EXISTS company_registrations (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -698,7 +743,7 @@ function admin_ensure_company_registration_tables(): void
             requested_password_hash VARCHAR(255) NULL,
             website_type VARCHAR(120) NOT NULL DEFAULT 'Tour & Travel',
             plan_id VARCHAR(60) NOT NULL,
-            plan_name VARCHAR(100) NOT NULL,
+             plan_name VARCHAR(100) NOT NULL,
             monthly_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             setup_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             first_payment DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -755,8 +800,9 @@ function admin_ensure_company_registration_tables(): void
             api_key VARCHAR(96) NULL,
             primary_domain VARCHAR(180) NULL,
             plan_id VARCHAR(60) NOT NULL,
-            plan_name VARCHAR(100) NOT NULL,
-            business_type VARCHAR(60) NOT NULL DEFAULT 'tours-travel',
+             plan_name VARCHAR(100) NOT NULL,
+             developed_site_id VARCHAR(60) NULL,
+             business_type VARCHAR(60) NOT NULL DEFAULT 'tours-travel',
             owner_name VARCHAR(180) NOT NULL,
             owner_email VARCHAR(180) NOT NULL,
             owner_phone VARCHAR(80) NOT NULL,
@@ -774,6 +820,47 @@ function admin_ensure_company_registration_tables(): void
             CONSTRAINT fk_company_sites_admin FOREIGN KEY (created_by) REFERENCES admin_users(id) ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
+
+    $pdo->exec(
+        "CREATE TABLE IF NOT EXISTS business_plans (
+            id VARCHAR(60) PRIMARY KEY,
+            name VARCHAR(120) NOT NULL,
+             website_type VARCHAR(120) NOT NULL,
+             developed_site_id VARCHAR(60) NULL,
+             business_type VARCHAR(60) NOT NULL DEFAULT 'general-business',
+            icon VARCHAR(80) NOT NULL DEFAULT 'fa-briefcase',
+            audience TEXT NOT NULL,
+            monthly_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+            setup_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+            billing VARCHAR(40) NOT NULL DEFAULT 'per month',
+            features JSON NOT NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            sort_order INT NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    admin_ensure_column('business_plans', 'developed_site_id', "ALTER TABLE business_plans ADD COLUMN developed_site_id VARCHAR(60) NULL AFTER website_type");
+    admin_ensure_column('business_plans', 'business_type', "ALTER TABLE business_plans ADD COLUMN business_type VARCHAR(60) NOT NULL DEFAULT 'general-business' AFTER developed_site_id");
+    admin_ensure_column('company_sites', 'developed_site_id', "ALTER TABLE company_sites ADD COLUMN developed_site_id VARCHAR(60) NULL AFTER plan_name");
+    admin_ensure_index('business_plans', 'uq_business_plans_developed_site_id', 'ALTER TABLE business_plans ADD UNIQUE INDEX uq_business_plans_developed_site_id (developed_site_id)');
+    $pdo->exec("UPDATE business_plans SET developed_site_id = business_type WHERE developed_site_id IS NULL OR developed_site_id = ''");
+    $pdo->exec("UPDATE company_sites SET developed_site_id = business_type WHERE developed_site_id IS NULL OR developed_site_id = ''");
+    $pdo->exec("ALTER TABLE business_plans MODIFY developed_site_id VARCHAR(60) NOT NULL");
+    $planSeed = $pdo->prepare(
+        'INSERT IGNORE INTO business_plans (id, name, website_type, developed_site_id, business_type, icon, audience, monthly_price, setup_fee, billing, features, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    foreach (admin_business_plan_defaults() as $plan) {
+        $planSeed->execute([
+            $plan['id'], $plan['name'], $plan['website_type'], $plan['business_type'], $plan['business_type'], $plan['icon'], $plan['audience'],
+            $plan['monthly_price'], $plan['setup_fee'], $plan['billing'], json_encode($plan['features']), $plan['sort_order'],
+        ]);
+    }
+    $planTemplate = $pdo->prepare('UPDATE business_plans SET business_type = ? WHERE id = ? AND business_type = \'general-business\'');
+    foreach (admin_business_plan_defaults() as $plan) {
+        $planTemplate->execute([$plan['business_type'], $plan['id']]);
+    }
+    $pdo->exec("UPDATE business_plans SET developed_site_id = business_type WHERE developed_site_id IS NULL OR developed_site_id = ''");
 
     admin_ensure_column('company_sites', 'api_key', "ALTER TABLE company_sites ADD COLUMN api_key VARCHAR(96) NULL AFTER site_slug");
     admin_ensure_column('company_sites', 'business_type', "ALTER TABLE company_sites ADD COLUMN business_type VARCHAR(60) NOT NULL DEFAULT 'tours-travel' AFTER plan_name");
@@ -1079,7 +1166,7 @@ function require_admin_page(?string $page = null): void
         $page !== null
         && admin_is_super_admin()
         && admin_selected_site_id() < 1
-        && !in_array($page, ['companies', 'sites', 'site-logs'], true)
+        && !in_array($page, ['dashboard', 'available-sites', 'business-plans', 'companies', 'settings', 'sites', 'site-logs'], true)
     ) {
         header('Location: ' . admin_url('select-site'));
         exit;
@@ -1264,7 +1351,7 @@ function admin_can_view(string $page): bool
         return false;
     }
 
-    if ($page === 'site-logs') {
+    if (in_array($page, ['site-logs', 'business-plans'], true)) {
         return admin_is_super_admin();
     }
 
@@ -1300,7 +1387,7 @@ function admin_first_allowed_url(): string
 function admin_after_login_url(): string
 {
     if (admin_is_super_admin()) {
-        return admin_url('select-site');
+        return admin_url('dashboard');
     }
 
     return admin_first_allowed_url();
@@ -1476,6 +1563,53 @@ function admin_navigation_items(bool $includeHidden = false): array
 
     admin_ensure_navigation_table();
 
+    if ($siteId < 1 && admin_is_super_admin()) {
+        $items = [
+            'dashboard' => [
+                'label' => 'Dashboard',
+                'href' => admin_url('dashboard'),
+                'icon' => 'fa-chart-line',
+                'is_visible' => 1,
+                'sort_order' => 10,
+                'permission' => 'dashboard',
+            ],
+            'companies' => [
+                'label' => 'Companies',
+                'href' => admin_url('companies'),
+                'icon' => 'fa-building-user',
+                'is_visible' => 1,
+                'sort_order' => 20,
+                'permission' => 'companies',
+            ],
+            'available-sites' => [
+                'label' => 'Site',
+                'href' => admin_url('select-site'),
+                'icon' => 'fa-globe',
+                'is_visible' => 1,
+                'sort_order' => 30,
+                'permission' => 'sites',
+            ],
+            'business-plans' => [
+                'label' => 'Plans',
+                'href' => admin_url('business-plans'),
+                'icon' => 'fa-tags',
+                'is_visible' => 1,
+                'sort_order' => 40,
+                'permission' => 'business-plans',
+            ],
+            'settings' => [
+                'label' => 'Settings',
+                'href' => admin_url('settings'),
+                'icon' => 'fa-gear',
+                'is_visible' => 1,
+                'sort_order' => 50,
+                'permission' => 'settings',
+            ],
+        ];
+        $GLOBALS['admin_navigation_cache'][$cacheKey] = $items;
+        return $items;
+    }
+
     if ($siteId > 0 && admin_selected_business_type() !== 'tours-travel') {
         $items = [
             'dashboard' => [
@@ -1510,20 +1644,12 @@ function admin_navigation_items(bool $includeHidden = false): array
             ];
         }
         $items['settings'] = [
-            'label' => 'Settings',
+            'label' => admin_is_super_admin() ? 'Setting' : 'Settings',
             'href' => admin_url('settings'),
             'icon' => 'fa-gear',
             'is_visible' => 1,
             'sort_order' => 90,
             'permission' => 'settings',
-        ];
-        $items['companies'] = [
-            'label' => 'Companies',
-            'href' => admin_url('companies'),
-            'icon' => 'fa-building-user',
-            'is_visible' => 1,
-            'sort_order' => 95,
-            'permission' => 'companies',
         ];
         $items['sites'] = [
             'label' => 'Sites',
@@ -1533,16 +1659,6 @@ function admin_navigation_items(bool $includeHidden = false): array
             'sort_order' => 96,
             'permission' => 'sites',
         ];
-        if (admin_is_super_admin()) {
-            $items['site-logs'] = [
-                'label' => 'Site Logs',
-                'href' => admin_url('site-logs'),
-                'icon' => 'fa-shield-halved',
-                'is_visible' => 1,
-                'sort_order' => 97,
-                'permission' => 'site-logs',
-            ];
-        }
         $GLOBALS['admin_navigation_cache'][$cacheKey] = $items;
         return $items;
     }
@@ -1562,6 +1678,9 @@ function admin_navigation_items(bool $includeHidden = false): array
             'sort_order' => (int) $row['sort_order'],
             'permission' => $key,
         ];
+    }
+    if ($siteId > 0 || !admin_is_super_admin()) {
+        unset($items['companies']);
     }
     $GLOBALS['admin_navigation_cache'][$cacheKey] = $items;
     return $items;
